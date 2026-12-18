@@ -11,8 +11,8 @@ model {
   actor agent 'Agent' {
     description 'An agent of the LWS system'
   }
-  actor app-provider 'E2 Application Provider'
-  actor resource-owner 'E3 Resource Owner'
+  actor app-provider 'E2 Application Admin'
+  actor resource-owner 'E3 Storage Controller'
 
   component cid-context 'C1 End User CID Provider' {
     metadata {
@@ -52,7 +52,7 @@ model {
       }
     }
   }
-  component owner-context 'C4 Resource Owner' {
+  component owner-context 'C4 LWS Storage' {
     metadata {
       _shape 'threat-container'
     }

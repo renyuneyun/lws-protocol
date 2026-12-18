@@ -35,6 +35,14 @@
   <script src="threats/t2-impersonation-through-credentials.js"></script>
   <script src="threats/t3-client-id-impersonation.js"></script>
   <script src="threats/t4-client-id-impersonation-resource-server.js"></script>
+  <script src="threats/t5-access-token-replay.js"></script>
+  <script src="threats/t6-subscription-abuse.js"></script>
+  <script src="threats/t7-privilege-combination-on-move.js"></script>
+  <script src="threats/t8-change-of-applicable-policy.js"></script>
+  <script src="threats/t9-redirect-disclosure.js"></script>
+  <script src="threats/t10-retained-identifier-disclosure.js"></script>
+  <script src="threats/t11-untrusted-discovery-metadata.js"></script>
+  <script src="threats/t12-notification-activity-tracking.js"></script>
 </head>
 
 <body>
@@ -48,6 +56,12 @@
     <p>This is a work-in-progress at the moment.
       It is not yet complete, but each presented threat is carefully considered.
     </p>
+    <p>The threats are derived from the Security Considerations and Privacy
+      Considerations of [[LWS10-CORE]] and [[LWS10-OAUTH]], which are the
+      sources of the mechanisms and residual concerns each threat refers to.
+      A threat does not imply that the specification is deficient: where a
+      response already exists in normative text, the threat records the
+      residual exposure that the response leaves, not a missing requirement.</p>
   </section>
   <section id="Introduction">
     <h2>Introduction</h2>
@@ -83,6 +97,14 @@
           (source: <a href="../lws10-core/diagrams/lws10-core.c4">lws10-core.c4</a>)
         </figcaption>
       </figure>
+      <p class="note" role="note"><span class="marker">note:</span>The
+        rendered image above has not been regenerated since the
+        <a href="../lws10-core/diagrams/lws10-core.c4">lws10-core.c4</a> source
+        was updated to rename three elements (E2 Application Admin, E3 Storage
+        Controller, C4 LWS Storage). The source is authoritative; regenerate
+        <code>lws.png</code> following
+        <a href="../lws10-core/diagrams/README.md">diagrams/README.md</a>
+        before publishing.</p>
     </section>
       <h3>Data Flow Description</h3>
       <p>This diagram models the core interactions in an LWS system where
@@ -112,26 +134,37 @@
         <a>verification method</a> to validate the credential. The
         <a>LWS Client</a> then uses the access token to access
         (<a>F14</a>) <a>Storage Resources</a> hosted by the
-        <a>LWS Server</a> (<a>P4</a>).</p>
+        LWS Server (<a>P4</a>).</p>
       <p>The <a>Storage Controller</a> (<a>E3</a>) specifies the
         <a>Resource Authorization Server</a> and may determine access
         control policies for the <a>LWS Storage</a>.</p>
       <p class="note" role="note"><span class="marker">note:</span>We
         did not yet model potential attackers apart from the actors already existed,
-        as over-characterizing attackers can lead to over complication or analysis bias.</p>
+        as over-characterizing attackers can lead to over complication or analysis bias.
+        Where a threat involves an attacker, the attacker is described as a
+        condition (for example, an entity in possession of a stolen token) rather
+        than as a separate actor in the diagram.</p>
       <p>The CID Provider (<a>C1</a>) and User Authorization Server
         (<a>C2</a>) are modeled separately, though in practice they may be
         provided by the same service. The Application Provider
         (<a>C3</a>) may deliver the <a>LWS Client</a> as a web
         application, a native app, or a server-side process. The
         <a>LWS Storage</a> (<a>C4</a>) encompasses both the
-        <a>LWS Server</a> hosting <a>Storage Resources</a> and its
+        LWS Server hosting <a>Storage Resources</a> and its
         <a>Resource Authorization Server</a> — these are modeled as
         separate components because they may be operated independently.</p>
       <p>This threat model focuses on the LWS protocol layer. Threats
         to underlying transport security (TLS), DNS, and the physical
         or operating-system layers are out of scope except where they
         directly enable attacks on LWS-specific flows.</p>
+      <p class="note" role="note"><span class="marker">note:</span>Notifications
+        are a capability of an <a>LWS Storage</a> described by [[LWS10-CORE]],
+        but the diagram does not yet contain a separate notification flow.
+        Threats T6 and T12 are therefore attached to the
+        <a>Resource Server</a> (<a>P4</a>) and the <a>LWS Storage</a>
+        (<a>C4</a>) that serve notifications, and the notification path itself
+        remains a modelling gap to be closed if notifications become part of
+        the reviewed scope.</p>
 
     <section id="threat-model-architecture-dictionary">
       <h3>Dictionary</h3>
@@ -157,16 +190,16 @@
           </tr>
           <tr>
             <td class="left"><dfn
-                data-lt="E2|E2 Application Provider|Application Provider">E2
-                Application Provider</dfn></td>
+                data-lt="E2|E2 Application Admin|Application Admin">E2
+                Application Admin</dfn></td>
             <td>An <a>agent</a> responsible for developing, deploying or configuring an
               <a>LWS Client</a> that accesses resources on behalf of Users.</td>
           </tr>
           <tr>
             <td class="left"><dfn
-                data-lt="E3|E3 Resource Owner|Resource Owner">E3
-                Resource Owner</dfn></td>
-            <td>An <a>agent</a> that controls all resources in an <a>LWS Storage</a>. The Storage Controller specifies the Resource Authorization Server, and may determine the Access Control policies for Resources in the LWS Storage.</td>
+                data-lt="E3|E3 Storage Controller|Storage Controller">E3
+                Storage Controller</dfn></td>
+            <td>An <a>agent</a> that controls all resources in an <a>LWS Storage</a>. The <a>Storage Controller</a> specifies the <a>Resource Authorization Server</a>, and may determine the Access Control policies for Resources in the <a>LWS Storage</a>.</td>
           </tr>
           <tr>
             <td class="left"><dfn
@@ -195,12 +228,15 @@
           </tr>
           <tr>
             <td class="left"><dfn
-                data-lt="C4|C4 Resource Owner|Resource Owner">C4
-                Resource Owner</dfn></td>
+                data-lt="C4|C4 LWS Storage|LWS Storage">C4
+                LWS Storage</dfn></td>
             <td>The storage system where the User's <a>Storage Resources</a> are
               hosted, managed by a <a>Resource Authorization Server</a> that
               validates <a>authentication credentials</a> and issues access
-              tokens.</td>
+              tokens. It encompasses both the LWS Server hosting the
+              <a>Storage Resources</a> and its
+              <a>Resource Authorization Server</a>, which are modelled as
+              separate components because they may be operated independently.</td>
           </tr>
           <tr>
             <td class="left"><dfn
@@ -231,7 +267,7 @@
             <td class="left"><dfn
                 data-lt="P4|P4 Resource Server|Resource Server">P4 Resource
                 Server</dfn></td>
-            <td>An <a>LWS Server</a> process hosting an <a>LWS Storage</a> that
+            <td>An LWS Server process hosting an <a>LWS Storage</a> that
               serves the User's <a>Storage Resources</a>, accepting access tokens
               issued by the <a>Resource Authorization Server</a>.</td>
           </tr>
@@ -259,6 +295,13 @@
             <td>The <a>CID Document</a> designates which
               <a>User Authorization Server(s)</a> handle authentication for the
               User.</td>
+          </tr>
+          <tr>
+            <td class="left"><dfn
+                data-lt="F2|F2 signs AuthN credentials|signs AuthN credentials">F2
+                signs AuthN credentials</dfn></td>
+            <td>The <a>Identity Provider</a> signs <a>authentication
+              credentials</a> with the User's <a>Private Key</a>.</td>
           </tr>
           <tr>
             <td class="left"><dfn
@@ -296,11 +339,25 @@
           </tr>
           <tr>
             <td class="left"><dfn
+                data-lt="F7|F7 issues access tokens|issues access tokens">F7
+                issues access tokens</dfn></td>
+            <td>The <a>Authorization Server</a> issues access tokens for
+              Resources in the <a>LWS Storage</a>, and the <a>Resource
+              Server</a> accepts them.</td>
+          </tr>
+          <tr>
+            <td class="left"><dfn
                 data-lt="F8|F8 requests access token|requests access token">F8
                 requests access token</dfn></td>
             <td>The <a>LWS Client</a> presents its <a>authentication credential</a>
               to the <a>Resource Authorization Server</a> in exchange for
               an access token.</td>
+          </tr>
+          <tr>
+            <td class="left"><dfn
+                data-lt="F9|F9 identifies|identifies">F9 identifies</dfn></td>
+            <td>The <a>Controlled Identifier</a> identifies the
+              <a>Agent</a>.</td>
           </tr>
           <tr>
             <td class="left"><dfn
@@ -374,6 +431,21 @@
   </section>
   <section id="threat-model-threats">
     <h2>Threats</h2>
+    <section id="threat-model-risk-summary">
+      <h3>Risk Summary</h3>
+      <p>Severity is derived from a likelihood and impact rating using a fixed
+        matrix, so that a rating cannot silently drift from its inputs. Both
+        levels and the basis for each rating are recorded with the threat.
+        The ratings express the analysis in this document; they do not
+        constitute an assessment adopted by the Working Group.</p>
+      <table class="risk-summary">
+        <thead>
+          <tr><th>Threat</th><th>Category</th><th>Likelihood</th><th>Impact</th><th>Severity</th></tr>
+        </thead>
+        <tbody id="threat-model-risk-summary-body">
+        </tbody>
+      </table>
+    </section>
     <section id="threat-model-toc">
     </section>
     <section id="threat-model-details">

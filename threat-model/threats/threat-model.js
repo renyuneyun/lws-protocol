@@ -59,6 +59,34 @@
         } else {
             renderThreats(threats, detailsElement, tocElement);
         }
+
+        var summaryElement = document.querySelector(config.threatModelRiskSummarySelector || "#threat-model-risk-summary-body");
+        if (summaryElement) {
+            renderRiskSummary(threats, summaryElement);
+        }
+    }
+
+    function renderRiskSummary(threats, summaryElement) {
+        var order = { Critical: 0, High: 1, Medium: 2, Low: 3 };
+        var sorted = threats.slice().sort(function (a, b) {
+            var diff = (order[a.severity] === undefined ? 9 : order[a.severity]) -
+                (order[b.severity] === undefined ? 9 : order[b.severity]);
+            return diff !== 0 ? diff : parseInt(a.id.slice(1), 10) - parseInt(b.id.slice(1), 10);
+        });
+
+        summaryElement.innerHTML = sorted
+            .map(function (threat) {
+                var badge = (threat.severity || "unspecified").toLowerCase().replace(/\s+/g, "-");
+                return `
+          <tr>
+            <td><a href="#${makeId(threat)}">${threat.id}. ${threat.name}</a></td>
+            <td>${threat.taxonomyClass || ""}</td>
+            <td>${threat.likelihood || "unspecified"}</td>
+            <td>${threat.impact || "unspecified"}</td>
+            <td><span class="risk-badge risk-${badge}">${threat.severity || "unspecified"}</span></td>
+          </tr>`;
+            })
+            .join("");
     }
 
     function areRenderTocInputsGood(threats, tocElement) {
@@ -239,7 +267,15 @@
 
                 return `<tr>
           <td class="affected-component">Affected Components: ${threat.elements.map((element) => `<a>${element}</a>`).join(", ")}</td>
-        </tr>`;
+        </tr>${
+            threat.relatedThreats && threat.relatedThreats.length
+                ? `<tr>
+          <td class="related-threats">Related Threats: ${threat.relatedThreats
+              .map((id) => `<a href="#${makeId(getThreat(id) || { id: id, name: id })}">${id}</a>`)
+              .join(", ")}${threat.relatedNote ? ` &mdash; ${threat.relatedNote}` : ""}</td>
+        </tr>`
+                : ""
+        }`;
             }
 
             function renderTocLink(tocElement) {
@@ -277,6 +313,22 @@
                 return `
           <tr>
             <td class="taxonomy">Threat Taxonomy: ${taxonomyName} (${taxonomyClass})</td>
+          </tr>${renderRisk(threat)}`;
+            }
+
+            function renderRisk(threat) {
+                if (!threat.severity) return "";
+
+                let badge = threat.severity.toLowerCase().replace(/\s+/g, "-");
+                return `
+          <tr>
+            <td class="risk">Severity: <span class="risk-badge risk-${badge}">${threat.severity}</span>
+              &mdash; Likelihood: ${threat.likelihood || "unspecified"},
+              Impact: ${threat.impact || "unspecified"}${
+                  threat.riskBasis
+                      ? `<p class="risk-basis"><strong>Basis:</strong> ${threat.riskBasis}</p>`
+                      : ""
+              }</td>
           </tr>`;
             }
             function renderResponses(threat) {
@@ -288,11 +340,17 @@
                     .map(
                         (response) => `
           <tr>
-        <td class="response-name">${response.id}. ${response.name}</td>
+        <td class="response-name">${response.id}. ${response.name}${
+            response.type ? ` <span class="response-type">[${response.type}]</span>` : ""
+        }</td>
           </tr>
           <tr>
         <td class="response-desc">
           ${response.desc}
+          ${renderResponseField("Owner", response.owner)}
+          ${renderResponseField("Transferred to", response.transferReceiver)}
+          ${renderResponseField("Remaining threat", response.remainingThreat)}
+          ${renderResponseField("Next action", response.nextAction)}
         </td>
           </tr>
           `,
@@ -300,6 +358,11 @@
                     .join("");
 
                 return responseHtml;
+            }
+
+            function renderResponseField(label, value) {
+                if (!value) return "";
+                return `<p class="response-field"><strong>${label}:</strong> ${value}</p>`;
             }
         }
 
@@ -344,13 +407,125 @@
     }
 
     function validate(threat) {
-        console.log("validate", threat);
-        return true;
+        return validateThreat(threat);
     }
 
     function validateThreat(threat) {
-        console.log("validateThreat", threat);
-        return true;
+        var problems = [];
+
+        if (!threat || typeof threat !== "object") {
+            return report(threat, ["threat is not an object"]);
+        }
+
+        ["id", "name", "desc", "taxonomyName", "taxonomyClass"].forEach(function (field) {
+            if (!isNonEmptyString(threat[field])) {
+                problems.push(field + " is required");
+            }
+        });
+
+        if (!/^T\d+$/.test(threat.id || "")) {
+            problems.push("id must look like T1");
+        }
+
+        problems = problems.concat(validateRisk(threat));
+
+        if (!Array.isArray(threat.elements) || !threat.elements.length) {
+            problems.push("elements must list at least one model element");
+        } else {
+            threat.elements.forEach(function (element) {
+                if (!/^[EFCPO]\d+$/.test(element)) {
+                    problems.push("elements contains a non-canonical id: " + element);
+                }
+            });
+        }
+
+        if (!Array.isArray(threat.response) || !threat.response.length) {
+            problems.push("response must contain at least one response");
+        } else {
+            threat.response.forEach(function (response, index) {
+                var where = "response[" + index + "]";
+                ["id", "name", "type", "desc"].forEach(function (field) {
+                    if (!isNonEmptyString(response[field])) {
+                        problems.push(where + "." + field + " is required");
+                    }
+                });
+                if (!/^R\d+$/.test(response.id || "")) {
+                    problems.push(where + ".id must look like R1");
+                }
+                if (!/^(Eliminate|Reduce|Transfer|Accept)$/.test(response.type || "")) {
+                    problems.push(where + ".type must be one of Eliminate, Reduce, Transfer, Accept");
+                }
+                ["owner", "remainingThreat", "nextAction"].forEach(function (field) {
+                    if (!isNonEmptyString(response[field])) {
+                        problems.push(where + "." + field + " is required");
+                    }
+                });
+                if (response.type === "Transfer" && !isNonEmptyString(response.transferReceiver)) {
+                    problems.push(where + " is a Transfer and must name a transferReceiver");
+                }
+            });
+        }
+
+        return report(threat, problems);
+    }
+
+    function validateRisk(threat) {
+        var problems = [];
+        var levels = ["Low", "Medium", "High"];
+        var matrix = {
+            "High|High": "Critical",
+            "High|Medium": "High",
+            "Medium|High": "High",
+            "High|Low": "Medium",
+            "Medium|Medium": "Medium",
+            "Low|High": "Medium",
+            "Medium|Low": "Low",
+            "Low|Medium": "Low",
+            "Low|Low": "Low",
+        };
+
+        ["likelihood", "impact", "severity", "riskBasis"].forEach(function (field) {
+            if (!isNonEmptyString(threat[field])) {
+                problems.push(field + " is required");
+            }
+        });
+
+        if (problems.length) {
+            return problems;
+        }
+
+        ["likelihood", "impact"].forEach(function (field) {
+            if (levels.indexOf(threat[field]) === -1) {
+                problems.push(field + " must be one of Low, Medium, High");
+            }
+        });
+
+        if (problems.length) {
+            return problems;
+        }
+
+        var expected = matrix[threat.likelihood + "|" + threat.impact];
+        if (expected && expected !== threat.severity) {
+            problems.push(
+                "severity is " + threat.severity + " but likelihood=" + threat.likelihood +
+                " and impact=" + threat.impact + " imply " + expected
+            );
+        }
+
+        return problems;
+    }
+
+    function isNonEmptyString(value) {
+        return typeof value === "string" && value.trim() !== "";
+    }
+
+    function report(threat, problems) {
+        if (!problems.length) {
+            return true;
+        }
+        var label = threat && threat.id ? threat.id : "(unknown threat)";
+        console.error("Threat " + label + " failed validation:\n  - " + problems.join("\n  - "));
+        return false;
     }
 
     var ThreatModel = {

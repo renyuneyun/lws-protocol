@@ -129,8 +129,61 @@ table.threat td.response-name {
     background-color: #d9ead4;
 }
 
+table.threat span.response-type {
+    font-weight: normal;
+    font-size: 0.9em;
+    color: #444;
+}
+
+table.threat td.response-desc p.response-field {
+    margin: 0.4em 0 0 0;
+    padding-left: 1em;
+    border-left: 2px solid #d9ead4;
+    font-size: 0.95em;
+}
+
+table.threat td.response-desc p.response-field strong {
+    color: #444;
+}
+
 table.threat td.affected-component {
     background-color: #fff2ce;
+}
+table.threat td.related-threats {
+    background-color: #fff2ce;
+    font-size: 0.95em;
+}
+
+table.threat td.risk {
+    background-color: #fde7e7;
+    font-size: 0.95em;
+}
+
+table.threat span.risk-badge {
+    display: inline-block;
+    padding: 0.1em 0.5em;
+    border-radius: 0.6em;
+    font-weight: bold;
+    color: #fff;
+}
+
+table.threat span.risk-critical {
+    background-color: #7b1113;
+}
+table.threat span.risk-high {
+    background-color: #c0392b;
+}
+table.threat span.risk-medium {
+    background-color: #d68910;
+}
+table.threat span.risk-low {
+    background-color: #5d6d7e;
+}
+
+table.threat p.risk-basis {
+    margin: 0.4em 0 0 0;
+    font-size: 0.92em;
+    color: #444;
 }
 table.threat span.component-entry {
     font-weight: bold;
@@ -165,4 +218,21 @@ span.threat-tag.threat-tag-security {
 
 span.threat-tag.threat-tag-privacy {
     background-color: blue;
+}
+
+table.risk-summary {
+    border-collapse: collapse;
+    margin: 1em 0;
+}
+
+table.risk-summary th,
+table.risk-summary td {
+    border: thin solid #bbb;
+    padding: 0.3em 0.6em;
+    text-align: left;
+    font-size: 0.95em;
+}
+
+table.risk-summary thead th {
+    background-color: #eee;
 }

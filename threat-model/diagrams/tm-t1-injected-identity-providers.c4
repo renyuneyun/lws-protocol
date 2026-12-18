@@ -1,0 +1,41 @@
+// T1 — Injected Identity Providers
+// Ground truth: threat-model/threats/t1-injected-identity-providers.js
+views {
+  dynamic view tm-t1-injected-identity-providers {
+    title 'T1 — Injected Identity Providers'
+    description 'A client that has write permission on the User CID Document replaces the designated issuer with one it controls. Responses R1 (access control on the CID Document) and R2 (host the CID Document outside LWS) reduce the exposure.'
+    variant sequence
+    app-context.lws-client -> cid-context.controlled-identifier 'writes the User CID Document (given write permission)' {
+      notes '''
+        [assumption] the client holds write access to the CID Document, which is a storage resource in this model.
+        [R1] access control protection: only trustworthy clients may modify the CID Document.
+      '''
+    }
+    app-context.lws-client -> cid-context.controlled-identifier 'injects a malicious issuer it controls' {
+      notes '[assumption] the attacker-controlled issuer replaces the User chosen issuer in the document.'
+    }
+    rogue-issuer -> cid-context.controlled-identifier 'is now designated as the issuer' {
+      notes '[spec] the CID Document designates which User Authorization Server(s) handle authentication (F1).'
+    }
+    alt 'verification by the relying parties' {
+      when 'authorization server and resource server trust the designated issuer' {
+        owner-context.lws-server.authorization-server -> cid-context.controlled-identifier 'verifies identity provider (F5)'
+        cid-context.controlled-identifier -> owner-context.lws-server.authorization-server 'issuer = rogue-issuer'
+        owner-context.lws-server.resource-server -> cid-context.controlled-identifier 'reads the same CID Document'
+        cid-context.controlled-identifier -> owner-context.lws-server.resource-server 'issuer = rogue-issuer'
+        rogue-issuer -> app-context.lws-client 'issues credentials for a user it can now impersonate'
+        app-context.lws-client -> owner-context.lws-server.resource-server 'access token — presented as the impersonated User' {
+          notes '[assumption] user impersonation follows because both verifiers trust the injected issuer.'
+        }
+      }
+      when 'R1 — access control blocks the write / R2 — CID Document hosted externally' {
+        app-context.lws-client -> cid-context.controlled-identifier 'write rejected or not possible through LWS' {
+          notes '''
+            [R1] access control protection on the CID Document.
+            [R2] external CID Document is not an LWS storage resource; protection then depends on the external service (out of scope here).
+          '''
+        }
+      }
+    }
+  }
+}

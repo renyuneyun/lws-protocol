@@ -1,0 +1,31 @@
+// T8 — Change of Applicable Policy via Up Link
+// Ground truth: threat-model/threats/t8-change-of-applicable-policy.js
+views {
+  dynamic view tm-t8-change-of-applicable-policy {
+    title 'T8 — Change of Applicable Policy via the Up Link'
+    description 'Policies are expressed in terms of a resource position in the containment hierarchy. Changing the up link may widen or narrow the set of agents that can access the resource, without any policy being edited and without the content changing. R12 (surface the policy difference before the move) is a proposed response; the spec leaves the mechanism out of scope.'
+    variant sequence
+    app-context.lws-client -> owner-context.lws-server.resource-server 'move resource: change up link to destination container' {
+      notes '[assumption] the destination container is governed by a different (e.g. more permissive) policy.'
+    }
+    alt 'R12 — surfacing the policy difference (proposed; mechanism out of scope of the spec)' {
+      when 'policy difference surfaced before the move' {
+        app-context.lws-client -> owner-context.lws-server.resource-server 'asks for the applicable policy of the destination container'
+        owner-context.lws-server.resource-server -> app-context.lws-client 'policy of destination (wider or narrower agent set)'
+        app-context.lws-client -> agent 'shows the policy difference to the storage controller / agent' {
+          notes '[R12] the spec says making the consequence visible is a useful mitigation, but how an implementation does so is out of scope.'
+        }
+        agent -> app-context.lws-client 'agent decides whether to proceed'
+      }
+      when 'not surfaced — move proceeds unnoticed' {
+        app-context.lws-client -> owner-context.lws-server.resource-server 'up link changed without telling the agent'
+        owner-context.lws-server.resource-server -> app-context.lws-client '200 OK — policy applicable to the new position now governs access' {
+          notes '''
+            [assumption] no policy was edited and the resource content did not change.
+            Impact: a wider set of agents can access the resource (or a narrower one loses it).
+          '''
+        }
+      }
+    }
+  }
+}

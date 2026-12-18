@@ -1,0 +1,34 @@
+// T3 — Client ID Impersonation (to User Authorization Server)
+// Ground truth: threat-model/threats/t3-client-id-impersonation.js
+views {
+  dynamic view tm-t3-client-id-impersonation-user-as {
+    title 'T3 — Client ID Impersonation at the User Authorization Server'
+    description 'Client A claims to be Client B during authentication at the User Authorization Server. R5 checks the client environment (e.g. redirect URL) against the Client CID Document.'
+    variant sequence
+    app-context.lws-client -> idp-context.identity-provider 'authentication request as Client B (client_id / redirect URL)' {
+      technology 'HTTPS'
+      notes '''
+        [spec] lws10-oauth §authorization-server-discovery / authentication flow: the client authenticates at the User Authorization Server; the CID Document names the client environment (R5).
+        [assumption] Client A claims the identity of Client B in this request.
+      '''
+    }
+    alt 'R5 — CID and environment verification by the User Authorization Server' {
+      when 'registered environment matches (trusted)' {
+        idp-context.identity-provider -> cid-context.controlled-identifier 'reads the Client CID Document'
+        cid-context.controlled-identifier -> idp-context.identity-provider 'registered redirect / environment for Client B'
+        idp-context.identity-provider -> idp-context.identity-provider 'compares request environment with the CID Document' {
+          notes '[R5] The response is sent only to a location trusted by the claimed Client CID Document.'
+        }
+        idp-context.identity-provider -> app-context.lws-client 'response delivered to the registered location'
+      }
+      when 'registered location compromised or mismatch' {
+        idp-context.identity-provider -> app-context.lws-client 'impersonation not blocked' {
+          notes '''
+            [open] R5 notes impersonation is blocked only "as long as those specified locations are not compromised".
+            If a registered location is attacker-controlled, the check passes and Client A still gains Client B's authorization.
+          '''
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+// T10 — Retained Identifier Discloses Original Container
+// Ground truth: threat-model/threats/t10-retained-identifier-disclosure.js
+views {
+  dynamic view tm-t10-retained-identifier-disclosure {
+    title 'T10 — Retained Identifier Discloses the Original Container'
+    description 'A server that derives identifiers from the containment hierarchy and preserves the identifier of a moved resource leaves behind an identifier that discloses the original container. Opaque identifiers eliminate the disclosure (R14). Non-sequence view: the concern is what an identifier encodes, not a message exchange.'
+    variant sequence
+    app-context.lws-client -> owner-context.lws-server.resource-server 'move resource from source container to destination container'
+    owner-context.lws-server.resource-server -> observer 'resource is reachable under its identifier' {
+      notes '''
+        [assumption] the resource is moved; the previous identifier is preserved or remains derivable by a reader.
+        The Privacy Considerations distinguish hierarchy-derived identifiers from opaque ones.
+      '''
+    }
+    alt 'R14 — identifier scheme (Eliminate by opaque identifiers)' {
+      when 'hierarchy-derived identifier preserved' {
+        observer -> owner-context.lws-server.resource-server 'reads identifier carrying the original container path'
+        owner-context.lws-server.resource-server -> observer 'identifier still encodes the original container position' {
+          notes '[assumption] disclosure: the original container remains disclosed after the move.'
+        }
+      }
+      when 'opaque identifier (R14)' {
+        observer -> owner-context.lws-server.resource-server 'reads an opaque identifier'
+        owner-context.lws-server.resource-server -> observer 'no container position is encoded' {
+          notes '[check] R14: servers that treat identifiers as opaque, as the specification recommends, do not make this disclosure.'
+        }
+      }
+    }
+  }
+}

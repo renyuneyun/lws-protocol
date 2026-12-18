@@ -1,0 +1,56 @@
+// T11 — Untrusted Discovery Metadata
+// Ground truth: threat-model/threats/t11-untrusted-discovery-metadata.js
+views {
+  dynamic view tm-t11-untrusted-discovery-metadata {
+    title 'T11 — Untrusted Discovery Metadata'
+    description 'A client trusts discovery values supplied by a resource server it may not trust. A hostile resource server can point the client at an authorization server the client does not trust (credential disclosure), or cause a token for another realm to be obtained and replayed.'
+    variant sequence
+    app-context.lws-client -> owner-context.lws-server.resource-server 'GET /resource (no token yet)' {
+      technology 'HTTPS'
+    }
+    owner-context.lws-server.resource-server -> app-context.lws-client '401 Unauthorized — WWW-Authenticate: realm, resource_metadata (R15)' {
+      notes '[spec] lws10-oauth §authorization-server-discovery: realm is a protection-space URI, resource_metadata is the metadata URL.'
+    }
+    untrusted-as -> owner-context.lws-server.resource-server 'operates or relays the challenge/metadata' {
+      notes '[assumption] the resource server is hostile or its challenge is relayed from another realm.'
+    }
+    app-context.lws-client -> untrusted-as 'follows the discovered resource_metadata' {
+      notes 'Potential path: the client retrieves the metadata and issuer identifiers chosen by the resource server.'
+    }
+    alt 'R15 — checks that bind discovery to the requested URI and realm' {
+      when 'checks pass (same scheme/authority, resource identical, aud includes realm)' {
+        app-context.lws-client -> owner-context.lws-server.authorization-server 'POST /token with resource = requested URI'
+        owner-context.lws-server.authorization-server -> app-context.lws-client 'access token — aud includes realm URI'
+        app-context.lws-client -> app-context.lws-client 'verify aud includes the realm URI from the 401' {
+          notes '[check] lws10-oauth §authorization-discovery-validation: if not, MUST NOT present the token to the resource server.'
+        }
+        app-context.lws-client -> owner-context.lws-server.resource-server 'request with access token'
+      }
+      when 'checks fail' {
+        app-context.lws-client -> app-context.lws-client 'MUST NOT request a token / MUST NOT present the token' {
+          notes '[check] R15: before a token request the client compares resource_metadata URL and resource value against the requested URI; after receiving a token it confirms the realm in aud.'
+        }
+      }
+    }
+    alt 'untrusted authorization server path / credential disclosure' {
+      when 'client follows resource server to an authorization server it does not trust' {
+        app-context.lws-client -> untrusted-as 'presents its authentication credential' {
+          notes '[assumption] disclosure: the client has no trust policy of its own. Impact: credential disclosure.'
+        }
+      }
+      when 'hostile server relays a challenge for another realm' {
+        app-context.lws-client -> owner-context.lws-server.authorization-server 'requests token for the realm URI in the challenge'
+        owner-context.lws-server.authorization-server -> app-context.lws-client 'token with aud = that realm'
+        app-context.lws-client -> untrusted-as 'token presented to the malicious resource server' {
+          notes '[assumption] both R15 checks must hold together (realm binding: resource parameter mapping + aud check); one alone is insufficient.'
+        }
+      }
+    }
+    app-context.lws-client -> app-context.lws-client 'server-side retrieval: resource_metadata and issuer identifiers' {
+      notes '''
+        [R16] SSRF exposure when a client retrieves these documents on behalf of other parties.
+        Precautions named: restrict to https scheme; block requests to internal IP ranges.
+      '''
+    }
+  }
+}

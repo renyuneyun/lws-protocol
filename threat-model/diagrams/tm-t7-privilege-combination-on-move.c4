@@ -1,0 +1,33 @@
+// T7 — Privilege Combination on Resource Move
+// Ground truth: threat-model/threats/t7-privilege-combination-on-move.js
+views {
+  dynamic view tm-t7-privilege-combination-on-move {
+    title 'T7 — Privilege Combination on a Resource Move'
+    description 'Moving a resource combines a delete in the source container with a create in the destination container. A server that evaluates only the authorization to update the resource metadata allows the agent to cross the two containers privileges.'
+    variant sequence
+    app-context.lws-client -> owner-context.lws-server.resource-server 'move resource: update up link (F14)'
+    alt 'R11 — both authorizations must be evaluated' {
+      when 'delete in source + create in destination both authorized' {
+        owner-context.lws-server.resource-server -> owner-context.lws-server.resource-server 'evaluate authorization: delete in source container' {
+          notes '[spec] lws10-core §moving-resources: servers MUST evaluate both authorizations.'
+        }
+        owner-context.lws-server.resource-server -> owner-context.lws-server.resource-server 'evaluate authorization: create in destination container'
+        owner-context.lws-server.resource-server -> app-context.lws-client '200 OK — move applied'
+      }
+      when 'only metadata-update authorization is evaluated' {
+        owner-context.lws-server.resource-server -> app-context.lws-client 'move accepted on the basis of update authorization alone' {
+          notes '''
+            [assumption] server evaluates only the authorization to update the resource metadata.
+            Impact: a resource is placed in a container the agent cannot write to, or removed from one it cannot delete from.
+          '''
+        }
+        app-context.lws-client -> owner-context.lws-server.resource-server 'resource now in a container it cannot write to (or removed from one it cannot delete from)'
+      }
+    }
+    opt 'container move' {
+      owner-context.lws-server.resource-server -> owner-context.lws-server.resource-server 'recursive delete authorization for the moved subtree' {
+        notes '[spec] servers that support moving containers MUST evaluate the recursive delete authorization and MUST NOT partially apply a move whose authorization fails for part of the subtree.'
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+// T12 — Activity Tracking and Actor Disclosure via Notifications
+// Ground truth: threat-model/threats/t12-notification-activity-tracking.js
+views {
+  dynamic view tm-t12-notification-activity-tracking {
+    title 'T12 — Activity Tracking and Actor Disclosure via Notifications'
+    description 'Notifications reveal when resources change; timing can reveal usage patterns even without content, and the actor property reveals who made a change. R17: omit actor by default; subscribers only receive notifications for resources they are authorized to access.'
+    variant sequence
+    subscriber -> owner-context.lws-server.resource-server 'subscribes to notifications for a resource' {
+      notes '[spec] lws10-core §terminology: a subscriber is the agent that creates a subscription and receives the resulting notifications.'
+    }
+    owner-context.lws-server.resource-server -> subscriber 'notification: resource changed (timing)' {
+      notes '[spec] lws10-core §privacy-notifications: notifications inherently reveal when resources change; timing can reveal usage patterns even when content is not disclosed.'
+    }
+    alt 'R17 — notification content and visibility' {
+      when 'actor omitted by default (SHOULD)' {
+        owner-context.lws-server.resource-server -> subscriber 'notification without actor property' {
+          notes '[check] R17: the actor property SHOULD be omitted by default; servers MAY make its inclusion configurable.'
+        }
+      }
+      when 'actor included' {
+        subscriber -> subscriber 'learns who made the change' {
+          notes '[assumption] the actor property is present (MAY be configurable). This may be inappropriate in some contexts.'
+        }
+      }
+    }
+    opt 'subscriber not authorized for a resource' {
+      owner-context.lws-server.resource-server -> subscriber 'no notification for that resource' {
+        notes '[check] R17: subscribers SHOULD only receive notifications for resources they are authorized to access.'
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+// T5 — Access Token Replay Within the Token Audience
+// Ground truth: threat-model/threats/t5-access-token-replay.js
+views {
+  dynamic view tm-t5-access-token-replay {
+    title 'T5 — Access Token Replay Within the Token Audience'
+    description 'A bearer access token obtained by an attacker is presented to the resource server it was issued for. Its audience is a realm URI, so the stolen token works for every resource in that realm the agent is authorized to access.'
+    variant sequence
+    app-context.lws-client -> owner-context.lws-server.authorization-server 'token exchange (subject_token, resource)' {
+      technology 'HTTPS'
+      notes '[spec] lws10-oauth §authorization-token-exchange-request: resource is REQUIRED and MUST be the requested URI that produced the 401 response.'
+    }
+    owner-context.lws-server.authorization-server -> app-context.lws-client 'access token — aud includes the realm URI (R8)' {
+      notes '''
+        [spec] lws10-oauth §authorization-token-exchange-response: aud MUST include the realm URI.
+        [check] R8: audience is a realm, not a single resource; DPoP binding is described but not mandated.
+        [check] R9: short lifetimes (300 s or less) are RECOMMENDED, not required.
+      '''
+    }
+    attacker -> token-holder 'obtains the bearer token' {
+      notes '''
+        [assumption] the token is exfiltrated from the client or otherwise stolen.
+        The Security Considerations say a stolen bearer token is usable by any party that obtains it.
+      '''
+    }
+    token-holder -> owner-context.lws-server.resource-server 'GET / PUT another resource in the realm with the stolen token' {
+      technology 'HTTPS'
+      notes '[assumption] the attacker presents the token before it expires; no sender constraint binds it to the client.'
+    }
+    alt 'token acceptance by the resource server (R8 / R9)' {
+      when 'no sender constraint — bearer token accepted' {
+        owner-context.lws-server.resource-server -> token-holder '200 OK — authorized as the original agent' {
+          notes '[assumption] acceptance of a stolen bearer token. Impact: every resource within the realm that the agent is authorized to access.'
+        }
+      }
+      when 'DPoP-bound token or expired token' {
+        owner-context.lws-server.resource-server -> token-holder '401 Unauthorized — request rejected' {
+          notes '[check] A DPoP-bound token requires the holder of the client key; an expired token fails temporal validation (R8/R9).'
+        }
+      }
+    }
+  }
+}

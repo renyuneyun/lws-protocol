@@ -1,0 +1,30 @@
+// Analysis-only participants used by the threat discussion diagrams.
+// They are not part of the LWS architecture model in lws10-core.c4 and
+// never appear in the core views; they exist only so a threat story can be
+// drawn when an attacker or a second party takes part in the interaction.
+model {
+  actor attacker 'Attacker' {
+    description 'Generic adversarial party in a threat story (analysis-only).'
+  }
+  actor client-b 'Client B (impersonated)' {
+    description 'The client whose identity Client A claims (analysis-only).'
+  }
+  actor rogue-issuer 'Rogue Issuer (attacker-controlled)' {
+    description 'An issuer injected into the CID Document that the attacker controls (analysis-only).'
+  }
+  actor token-holder 'Token Holder (stolen bearer token)' {
+    description 'A party holding a stolen bearer access token (analysis-only).'
+  }
+  actor unauthorized-agent 'Unauthorized Agent' {
+    description 'An agent that is not authorized to access the resource (analysis-only).'
+  }
+  actor subscriber 'Subscriber' {
+    description 'An agent that creates a subscription and receives notifications (analysis-only).'
+  }
+  actor observer 'Identifier Reader' {
+    description 'Any party that reads a preserved resource identifier after a move (analysis-only).'
+  }
+  actor untrusted-as 'Untrusted Authorization Server (discovered)' {
+    description 'An authorization server a client does not trust, reached through metadata supplied by a hostile resource server (analysis-only).'
+  }
+}

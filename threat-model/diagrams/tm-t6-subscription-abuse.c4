@@ -1,0 +1,31 @@
+// T6 — Subscription Abuse and Notification Flooding
+// Ground truth: threat-model/threats/t6-subscription-abuse.js
+views {
+  dynamic view tm-t6-subscription-abuse {
+    title 'T6 — Subscription Abuse and Notification Flooding'
+    description 'A subscriber or an attacker that can reach a notification endpoint creates subscriptions or drives delivery without rate limiting or endpoint verification. R10 (rate limiting and endpoint verification) is suggested, not required. The model has no notification-specific element; the capability is treated as part of the LWS Storage served by the Resource Server.'
+    variant sequence
+    subscriber -> owner-context.lws-server.resource-server 'creates subscriptions / drives notification delivery'
+    loop 'without rate limiting or endpoint verification' {
+      subscriber -> owner-context.lws-server.resource-server 'repeated subscriptions or notification delivery'
+      owner-context.lws-server.resource-server -> subscriber 'notification delivery' {
+        notes '''
+          [assumption] no rate limit is in force and the endpoint is not verified.
+          Impact: notification service abuse and resource exhaustion.
+        '''
+      }
+    }
+    alt 'R10 — mitigations suggested in the Security Considerations' {
+      when 'rate limiting in force' {
+        owner-context.lws-server.resource-server -> subscriber '429 Too Many Requests / throttled delivery' {
+          notes '[check] R10: rate limiting bounds excessive subscription or delivery volume.'
+        }
+      }
+      when 'endpoint verification in force' {
+        owner-context.lws-server.resource-server -> subscriber 'delivery only to a verified endpoint' {
+          notes '[check] R10: endpoint verification; both are suggested in lws10-core §security-notifications.'
+        }
+      }
+    }
+  }
+}

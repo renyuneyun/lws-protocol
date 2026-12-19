@@ -6,14 +6,20 @@
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
+//
+// Participant note: the "Client" of the threat text that tampers the CID
+// Document is drawn as `malicious-client` (Client A, analysis-only), NOT as
+// the ordinary `app-context.lws-client` (P3). The ordinary LWS Client is
+// "an HTTP client that complies with the LWS Protocol"; it is the legitimate
+// client that the relying parties and, in the R6 branch, the proof flow use.
 views {
   dynamic view tm-t1-injected-identity-providers {
     title 'T1 — Injected Identity Providers'
-    description 'A client that has write permission on the User CID Document replaces the designated issuer with one it controls. Responses R1 (access control on the CID Document) and R2 (host the CID Document outside LWS) reduce the exposure.'
+    description 'A malicious client that has write permission on the User CID Document replaces the designated issuer with one it controls. Responses R1 (access control on the CID Document) and R2 (host the CID Document outside LWS) reduce the exposure.'
     variant sequence
-    app-context.lws-client -[attack]-> cid-context.controlled-identifier 'writes User CID Document' {
+    malicious-client -[attack]-> cid-context.controlled-identifier 'writes User CID Document' {
       notes '''
-        [assumption] the client holds write access to the CID Document, which is a storage resource in this model.
+        [assumption] the malicious client holds write access to the CID Document, which is a storage resource in this model.
 
         [spec] document shape from the Controlled Identifier Document example (lws10-authn-ssi-cid §Authentication Credential Validation):
         ```json
@@ -31,7 +37,7 @@ views {
         [R1] access control protection: only trustworthy clients may modify the CID Document.
       '''
     }
-    app-context.lws-client -[attack]-> cid-context.controlled-identifier 'injects malicious issuer' {
+    malicious-client -[attack]-> cid-context.controlled-identifier 'injects malicious issuer' {
       notes '''
         [assumption] the attacker-controlled issuer replaces the User-chosen issuer in the document:
         ```json
@@ -66,9 +72,9 @@ views {
             ```
           '''
         }
-        rogue-issuer -[attack]-> app-context.lws-client 'issues forged credentials' {
+        rogue-issuer -[attack]-> malicious-client 'issues forged credentials' {
           notes '''
-            [assumption] the attacker-controlled issuer signs credentials claiming the User:
+            [assumption] the attacker-controlled issuer signs credentials claiming the User, and hands them to the malicious client for use:
             ```json
             {
               "iss": "https://rogue.example/issuer",
@@ -77,10 +83,10 @@ views {
             ```
           '''
         }
-        app-context.lws-client -[threat]-> owner-context.lws-server.resource-server 'token presented as User' {
+        malicious-client -[threat]-> owner-context.lws-server.resource-server 'token presented as User' {
           notes '''
             [assumption] user impersonation follows because both verifiers trust the injected issuer.
-            The request presents the token as the impersonated User:
+            The malicious client presents the credential as the impersonated User:
             ```http
             Authorization: Bearer eyJ0eXAiOiJ…
             ```
@@ -88,7 +94,7 @@ views {
         }
       }
       when 'R1 — access control blocks the write / R2 — CID Document hosted externally' {
-        app-context.lws-client -[check]-> cid-context.controlled-identifier 'write blocked (R1 / R2)' {
+        malicious-client -[check]-> cid-context.controlled-identifier 'write blocked (R1 / R2)' {
           notes '''
             [R1] access control protection on the CID Document: only trustworthy clients may modify it.
             [R2] external CID Document is not an LWS storage resource; protection then depends on the external service (out of scope here).

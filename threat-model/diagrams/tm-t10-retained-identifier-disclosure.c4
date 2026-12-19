@@ -6,6 +6,10 @@
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
+//
+// Participant note: the reader is the neutral analysis-only `observer`
+// (an agent that reads an identifier), not an attacker; the protocol/attack
+// distinction is why the read is blue and only the disclosure is red.
 views {
   dynamic view tm-t10-retained-identifier-disclosure {
     title 'T10 — Retained Identifier Discloses the Original Container'
@@ -52,8 +56,8 @@ views {
     }
     alt 'R14 — identifier scheme (Eliminate by opaque identifiers)' {
       when 'hierarchy-derived identifier preserved' {
-        observer -[attack]-> owner-context.lws-server.resource-server 'reads identifier with old path' {
-          notes '**[assumption]** the reader sees an identifier that carries the original container path (hierarchy-derived identifier preserved).'
+        observer -[protocol]-> owner-context.lws-server.resource-server 'reads identifier with old path' {
+          notes '**[assumption]** the reader sees an identifier that carries the original container path (hierarchy-derived identifier preserved). Reading is an ordinary read, not an attacker action; the disclosure is the server-side consequence drawn in the next red edge.'
         }
         owner-context.lws-server.resource-server -[threat]-> observer 'identifier encodes old container' {
           notes '**[assumption]** disclosure: the identifier still encodes the original container position — the reader learns in which container the resource was originally created.'

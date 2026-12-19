@@ -114,10 +114,23 @@ in the note.
 | red, dashed | `attack` | an attacker action or an assumed step |
 | amber, dashed | `open` | an open question / a mechanism the specification does not define |
 
-Participants that represent adversaries (`attacker`, `rogue-issuer`,
-`token-holder`, `unauthorized-agent`, `untrusted-as` in `threat-actors.c4`)
-are drawn in red. Everything blue is therefore something the specification
+Participants that represent adversaries (`attacker`, `malicious-client`,
+`rogue-issuer`, `token-holder`, `unauthorized-agent`, `untrusted-as`,
+`malicious-rs`, `abusive-subscriber` in `threat-actors.c4`) are drawn in red.
+Neutral analysis-only participants are `client-b` (legitimate Client B),
+`subscriber` (authorised subscriber in T12) and `observer` (an identifier
+reader in T10). Everything blue is therefore something the specification
 itself defines; red and amber are the discussion material.
+
+**Keep the adversary separate from the ordinary architecture actor.** A red
+`attack` arrow must originate from a red adversarial participant, not from an
+ordinary `app-context.lws-client` (P3), Resource Server (P4), Authorization
+Server (P5), IdP (P2), Controlled Identifier (P1) or Agent (E1). The one
+deliberate exception is T2, where the threat text itself names the LWS Client
+as the party acting without the User's consent (see the comment at the top of
+`tm-t2-impersonation-through-credentials.c4` and
+`sources/lws-tm-review-20261205/actor-conflation-audit.md`). If a new view
+needs an attacker, add an analysis-only `actor` here with `style { color red }`.
 
 ### Legend used inside step notes
 

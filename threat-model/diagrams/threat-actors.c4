@@ -7,8 +7,12 @@ model {
     description 'Generic adversarial party in a threat story (analysis-only).'
     style { color red }
   }
-  actor client-b 'Client B (impersonated)' {
-    description 'The client whose identity Client A claims (analysis-only).'
+  actor malicious-client 'Malicious Client' {
+    description 'An attacker-controlled client: the "Client" that tampers with the CID Document in T1, and Client A impersonating Client B in T3/T4. Distinct from the ordinary LWS Client (P3) of the architecture model (analysis-only).'
+    style { color red }
+  }
+  actor client-b 'Client B (legitimate)' {
+    description 'The legitimate client whose identity Client A claims (analysis-only).'
   }
   actor rogue-issuer 'Rogue Issuer (attacker-controlled)' {
     description 'An issuer injected into the CID Document that the attacker controls (analysis-only).'
@@ -23,13 +27,21 @@ model {
     style { color red }
   }
   actor subscriber 'Subscriber' {
-    description 'An agent that creates a subscription and receives notifications (analysis-only).'
+    description 'An authorised subscriber that creates a subscription and receives notifications (analysis-only, neutral). Used in T12; not an adversary.'
+  }
+  actor abusive-subscriber 'Abusive Subscriber' {
+    description 'A subscriber that abuses the notification mechanism by repeating subscriptions or driving delivery without rate limiting (analysis-only). Distinct from the legitimate Subscriber used in T12.'
+    style { color red }
   }
   actor observer 'Identifier Reader' {
     description 'Any party that reads a preserved resource identifier after a move (analysis-only).'
   }
   actor untrusted-as 'Untrusted Authorization Server (discovered)' {
     description 'An authorization server a client does not trust, reached through metadata supplied by a hostile resource server (analysis-only).'
+    style { color red }
+  }
+  actor malicious-rs 'Malicious Resource Server' {
+    description 'A resource server the client contacts that is hostile or relays a challenge for another realm; distinct from the ordinary Resource Server (P4) of the architecture model (analysis-only).'
     style { color red }
   }
 }

@@ -6,12 +6,17 @@
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
+//
+// Participant note: the abuser is `abusive-subscriber` (red, analysis-only),
+// not the neutral Subscriber of T12. The threat text does not require an
+// authenticated subscriber: "a subscriber, or an attacker who can reach a
+// notification endpoint". The legitimate Subscriber is not used in this view.
 views {
   dynamic view tm-t6-subscription-abuse {
     title 'T6 — Subscription Abuse and Notification Flooding'
     description 'A subscriber or an attacker that can reach a notification endpoint creates subscriptions or drives delivery without rate limiting or endpoint verification. R10 (rate limiting and endpoint verification) is suggested, not required. The model has no notification-specific element; the capability is treated as part of the LWS Storage served by the Resource Server.'
     variant sequence
-    subscriber -[attack]-> owner-context.lws-server.resource-server 'creates repeated subscriptions' {
+    abusive-subscriber -[attack]-> owner-context.lws-server.resource-server 'creates repeated subscriptions' {
       notes '''
         **[spec]** lws10-core §subscription-request — subscription request shape:
         ```http
@@ -33,10 +38,10 @@ views {
       '''
     }
     loop 'without rate limiting or endpoint verification' {
-      subscriber -[attack]-> owner-context.lws-server.resource-server 'repeats request / delivery' {
+      abusive-subscriber -[attack]-> owner-context.lws-server.resource-server 'repeats request / delivery' {
         notes '**[assumption]** the subscription request or the delivery is repeated without rate limiting or endpoint verification.'
       }
-      owner-context.lws-server.resource-server -[threat]-> subscriber 'notification delivery' {
+      owner-context.lws-server.resource-server -[threat]-> abusive-subscriber 'notification delivery' {
         notes '''
           **[spec]** notification envelope shape from lws10-core §notification-data-model example (Delete):
           ```json
@@ -65,12 +70,12 @@ views {
     }
     alt 'R10 — mitigations suggested in the Security Considerations' {
       when 'rate limiting in force' {
-        owner-context.lws-server.resource-server -[check]-> subscriber 'throttles delivery' {
+        owner-context.lws-server.resource-server -[check]-> abusive-subscriber 'throttles delivery' {
           notes '**[check] R10** rate limiting bounds the volume of subscriptions and notification delivery; the Security Considerations suggest it.'
         }
       }
       when 'endpoint verification in force' {
-        owner-context.lws-server.resource-server -[check]-> subscriber 'delivers to verified endpoint' {
+        owner-context.lws-server.resource-server -[check]-> abusive-subscriber 'delivers to verified endpoint' {
           notes '**[check] R10** endpoint verification is suggested to prevent abuse of the subscription mechanism.'
         }
       }

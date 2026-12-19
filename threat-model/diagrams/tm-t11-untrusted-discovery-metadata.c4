@@ -6,18 +6,28 @@
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
+//
+// Participant note: the resource server the client happens to contact is
+// `malicious-rs` (hostile or relaying a challenge for another realm), NOT the
+// ordinary LWS Resource Server (P4). `untrusted-as` is the authorization
+// server the client does not trust, which receives the disclosed credential.
+// `app-context.lws-client` (P3) is the victim client here; its checks are
+// drawn as self-steps. The legitimate authorization server appears only as
+// the AS that issues the token for a relayed realm.
 views {
   dynamic view tm-t11-untrusted-discovery-metadata {
     title 'T11 — Untrusted Discovery Metadata'
     description 'A client trusts discovery values supplied by a resource server it may not trust. A hostile resource server can point the client at an authorization server the client does not trust (credential disclosure), or cause a token for another realm to be obtained and replayed.'
     variant sequence
-    app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'GET protected resource' {
+    app-context.lws-client -[protocol]-> malicious-rs 'GET protected resource' {
       technology 'HTTPS'
-      notes '**[spec]** lws10-oauth §authorization-server-discovery: an unprotected request to a protected resource (`GET /storage_1/photos/img.jpg`, no token yet); the server wants a token.'
+      notes '**[spec]** lws10-oauth §authorization-server-discovery: an unprotected request to a protected resource (`GET /storage_1/photos/img.jpg`, no token yet); the resource server wants a token. **[assumption]** the resource server the client happens to contact is hostile or relays another realm.'
     }
-    owner-context.lws-server.resource-server -[protocol]-> app-context.lws-client '401 Unauthorized — challenge' {
+    malicious-rs -[attack]-> app-context.lws-client '401 — hostile challenge/metadata' {
       notes '''
-        **[spec]** lws10-oauth §authorization-server-discovery example — verbatim:
+        **[assumption]** the 401 is supplied by the malicious resource server. It chooses the `realm` URI and the `resource_metadata` URL; they may target an authorization server the client does not trust, or be the realm of a different resource server.
+
+        **[spec]** the message shape is the lws10-oauth §authorization-server-discovery example (verbatim); values below are what a conforming-looking challenge would contain:
         ```http
         HTTP/2 401 Unauthorized
         WWW-Authenticate: Bearer realm="https://storage.example/storage_1",
@@ -26,12 +36,6 @@ views {
         ```
         **[spec]** realm is an absolute URI identifying the protection space; resource_metadata is the URL of the protected resource metadata document (RFC 9728 §5.1).
       '''
-    }
-    untrusted-as -[attack]-> owner-context.lws-server.resource-server 'operates or relays challenge' {
-      notes '**[assumption]** the resource server is hostile or its challenge/metadata is relayed from another realm.'
-    }
-    app-context.lws-client -[attack]-> untrusted-as 'follows discovered metadata' {
-      notes '**[assumption]** the client retrieves resource_metadata and issuer identifiers chosen by the resource server; if it has no trust policy of its own it may end up talking to an authorization server it does not trust.'
     }
     alt 'R15 — checks that bind discovery to the requested URI and realm' {
       when 'checks pass (same scheme/authority, resource identical, aud includes realm)' {
@@ -64,13 +68,14 @@ views {
         app-context.lws-client -[check]-> app-context.lws-client 'verifies audience' {
           notes '**[check]** lws10-oauth §authorization-discovery-validation: the client verifies the access token `aud` includes the realm URI from the 401. If not, it MUST NOT present the token to the resource server. Before the token request it MUST also confirm the resource_metadata URL has the same scheme and authority as the requested URI and the resource value is identical to the requested URI.'
         }
-        app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'GET resource with token' {
+        app-context.lws-client -[protocol]-> malicious-rs 'GET resource with token' {
           notes '''
             Request:
             ```http
             GET /storage_1/photos/img.jpg HTTP/1.1
             Authorization: Bearer eyJ0eXAiOiJ…
             ```
+            **[assumption]** the checks passing means the metadata describes the server the client contacted; it does not make that server trustworthy. The token is presented to the malicious resource server.
           '''
         }
       }
@@ -81,9 +86,12 @@ views {
       }
     }
     alt 'untrusted authorization server path / credential disclosure' {
-      when 'client follows resource server to an authorization server it does not trust' {
+      when 'client follows metadata to an authorization server it does not trust' {
+        app-context.lws-client -[protocol]-> untrusted-as 'follows discovered metadata' {
+          notes '**[assumption]** the client retrieves resource_metadata and issuer identifiers chosen by the malicious resource server; if it has no authorization-server trust policy of its own it may end up talking to an authorization server it does not trust. This is an ordinary client step (misplaced trust), not an attacker action.'
+        }
         app-context.lws-client -[threat]-> untrusted-as 'discloses user credential' {
-          notes '**[assumption]** disclosure: the client has no authorization-server trust policy of its own. Impact: credential disclosure — it presents its authentication credential to the untrusted authorization server.'
+          notes '**[assumption]** disclosure: the client presents its authentication credential to the untrusted authorization server. Impact: credential disclosure.'
         }
       }
       when 'hostile server relays a challenge for another realm' {
@@ -93,8 +101,8 @@ views {
         owner-context.lws-server.authorization-server -[protocol]-> app-context.lws-client 'token with aud = relayed realm' {
           notes '**[spec]** lws10-oauth §authorization-token-exchange-request: the supplied resource value MUST be the URI that produced the 401; the server maps it to the realm URI and uses it to populate aud.'
         }
-        app-context.lws-client -[threat]-> untrusted-as 'replays token to hostile server' {
-          notes '**[assumption]** both R15 checks must hold together (realm binding: resource parameter mapping + aud check); one alone is insufficient. The token is presented to the malicious resource server.'
+        app-context.lws-client -[threat]-> malicious-rs 'replays token to hostile server' {
+          notes '**[assumption]** both R15 checks must hold together (realm binding: resource parameter mapping + aud check); one alone is insufficient. The token obtained for the relayed realm is presented to the malicious resource server, which can then replay it.'
         }
       }
     }

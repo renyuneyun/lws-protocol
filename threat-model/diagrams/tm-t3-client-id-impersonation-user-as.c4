@@ -6,12 +6,16 @@
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
+//
+// Participant note: the impostor is `malicious-client` (Client A, analysis-only),
+// not the ordinary LWS Client (P3). `client-b` is the legitimate client whose
+// identity is claimed; the R5 response goes to its registered location.
 views {
   dynamic view tm-t3-client-id-impersonation-user-as {
     title 'T3 — Client ID Impersonation at the User Authorization Server'
     description 'Client A claims to be Client B during authentication at the User Authorization Server. R5 checks the client environment (e.g. redirect URL) against the Client CID Document.'
     variant sequence
-    app-context.lws-client -[attack]-> idp-context.identity-provider 'authenticates as Client B' {
+    malicious-client -[attack]-> idp-context.identity-provider 'authenticates as Client B' {
       technology 'HTTPS'
       notes '''
         **[spec]** lws10-oauth: the client authenticates at the User Authorization Server; the Client CID Document names the client environment (R5).
@@ -39,12 +43,12 @@ views {
         idp-context.identity-provider -[check]-> idp-context.identity-provider 'compares environment to CID' {
           notes '**[check]** R5: the response is sent only to a location trusted by the claimed Client CID Document.'
         }
-        idp-context.identity-provider -[protocol]-> app-context.lws-client 'responds to registered location' {
+        idp-context.identity-provider -[protocol]-> client-b 'responds to registered location' {
           notes '**[check]** R5: the response is delivered to the registered location that is trusted by the claimed Client CID Document.'
         }
       }
       when 'registered location compromised or mismatch' {
-        idp-context.identity-provider -[threat]-> app-context.lws-client 'impersonation not blocked' {
+        idp-context.identity-provider -[threat]-> malicious-client 'impersonation not blocked' {
           notes '''
             **[open]** R5 notes impersonation is blocked only "as long as those specified locations are not compromised".
 

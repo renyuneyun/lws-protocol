@@ -191,19 +191,20 @@ views {
               "expires_in": 300
             }
             ```
-            Example access token claims (lws10-oauth §authorization-example-access-token):
+            Example access token shape from the specification; the claim values here are illustrative for the T1 User and realm rather than copied from that example:
             ```json
             {
-              "sub": "https://id.example/agent",
+              "sub": "https://id.example/end-user",
               "iss": "https://authorization.example",
-              "client_id": "https://app.example/id",
+              "client_id": "https://client.example/17da1b",
               "aud": "https://storage.example/storage_1",
-              "exp": 1735686300,
-              "iat": 1735686000,
+              "exp": 1761313900,
+              "iat": 1761313600,
               "jti": "550e8400-e29b-41d4-a716-446655440000"
             }
             ```
-            **[assumption]** this is a response to the F8 exchange, not a new unsolicited message. Because the AS trusted the attacker-controlled designation, its validation succeeds for the forged credential and it issues a token whose subject is the User. This is the first authorization consequence; the credential presented in F8 was a forged authentication credential, while the bearer token returned here is a real AS-issued access token.
+            **[spec]** the access token's `sub` identifies the agent on whose behalf the operation is performed (lws10-oauth §authorization-token-exchange-response claims); `iss` is the AS URI and `aud` a single realm URI.
+            **[assumption]** this is a response to the F8 exchange, not a new unsolicited message. Because the AS trusted the attacker-controlled designation, its validation succeeds for the forged credential and the AS issues a token for the claimed User subject (`sub` = the User/agent identifier from the forged authentication credential). This is the first authorization consequence; the credential presented in F8 was a forged authentication credential, while the bearer token returned here is a real AS-issued access token.
           '''
         }
         app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'presents access token (F14)' {

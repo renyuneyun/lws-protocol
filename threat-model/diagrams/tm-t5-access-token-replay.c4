@@ -1,17 +1,17 @@
 // T5 — Access Token Replay Within the Token Audience
 // Ground truth: threat-model/threats/t5-access-token-replay.js
-// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
-// red dashed = attacker action or assumption; red solid = harmful outcome;
-// amber dashed = open question / missing mechanism. Full legend in README.md.
+// Arrow labels are short actions for scanning; the payload shown on each
+// message and the [spec]/[assumption]/[R#] sources are in the step notes
+// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// green solid = check/mitigation (R#); red dashed = attacker action or
+// assumption; red solid = harmful outcome; amber dashed = open question.
+// Full legend in README.md.
 views {
   dynamic view tm-t5-access-token-replay {
     title 'T5 — Access Token Replay Within the Token Audience'
-    description 'A bearer access token obtained by an attacker is presented to the resource server it was issued for. Its audience is a realm URI, so the stolen token works for every resource in that realm the agent is authorized to access. Blue solid = protocol step, green solid = check/mitigation, red dashed = attacker action or assumption, red solid = harmful outcome. Run Start (walkthrough) to read the full payloads attached to each step.'
+    description 'A bearer access token obtained by an attacker is presented to the resource server it was issued for. Its audience is a realm URI, so the stolen token works for every resource in that realm the agent is authorized to access.'
     variant sequence
-    app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'POST /token (token exchange)
-grant_type=urn:ietf:params:oauth:grant-type:token-exchange
-resource=https%3A%2F%2Fstorage.example%2Fstorage_1%2Fphotos%2Fimg.jpg
-subject_token=eyJ0eXAiOiJ…&subject_token_type=urn:ietf:params:oauth:token-type:id_token' {
+    app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'token exchange' {
       technology 'HTTPS'
       notes '''
         **[spec]** lws10-oauth §authorization-token-exchange-request: `resource` is REQUIRED and MUST be the requested URI that produced the 401 response; the server maps it to the realm URI (audience).
@@ -28,8 +28,7 @@ subject_token=eyJ0eXAiOiJ…&subject_token_type=urn:ietf:params:oauth:token-type
         ```
       '''
     }
-    owner-context.lws-server.authorization-server -[check]-> app-context.lws-client '200 OK — access token, aud = realm URI (R8 / R9)
-{"access_token":"eyJ0eXAiOiJ...","token_type":"Bearer","expires_in":300}' {
+    owner-context.lws-server.authorization-server -[check]-> app-context.lws-client '200 OK — access token' {
       notes '''
         **[spec]** lws10-oauth §authorization-token-exchange-response — example:
         ```json
@@ -39,7 +38,7 @@ subject_token=eyJ0eXAiOiJ…&subject_token_type=urn:ietf:params:oauth:token-type
           "expires_in": 300
         }
         ```
-        **[check] R8** audience is a single realm URI, not the whole storage; **R9** lifetime is RECOMMENDED 300 s or less, not required.
+        **[check] R8** the token audience (`aud`) is a single realm URI, not the whole storage; **R9** lifetime is RECOMMENDED 300 s or less, not required.
 
         Example access token (lws10-oauth §authorization-example-access-token), payload:
         ```json
@@ -56,18 +55,20 @@ subject_token=eyJ0eXAiOiJ…&subject_token_type=urn:ietf:params:oauth:token-type
         `aud` is the realm URI in this example (`storage_1`); the resource `photos/img.jpg` is inside that realm.
       '''
     }
-    attacker -[attack]-> token-holder 'obtains the bearer token' {
+    attacker -[attack]-> token-holder 'obtains bearer token' {
       notes '''
         **[assumption]** the token is exfiltrated from the client or otherwise stolen.
         The Security Considerations say a stolen bearer token is usable by any party that obtains it.
       '''
     }
-    token-holder -[attack]-> owner-context.lws-server.resource-server 'GET /storage_1/other-resource with the stolen token
-Authorization: Bearer eyJ0eXAiOiJ…' {
+    token-holder -[attack]-> owner-context.lws-server.resource-server 'replays stolen token' {
       technology 'HTTPS'
       notes '''
-        **[assumption]** the attacker presents the token before it expires; no sender constraint binds it to the client.
-
+        **[assumption]** the attacker presents the token before it expires; no sender constraint binds it to the client. Example request:
+        ```http
+        GET /storage_1/other-resource HTTP/1.1
+        Authorization: Bearer eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...DeWt4QuZXso
+        ```
         **[spec]** presentation format — lws10-oauth §authorization-token-validation-presentation:
         ```http
         Authorization: Bearer eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...DeWt4QuZXso
@@ -76,13 +77,13 @@ Authorization: Bearer eyJ0eXAiOiJ…' {
     }
     alt 'token acceptance by the resource server (R8 / R9)' {
       when 'no sender constraint — bearer token accepted' {
-        owner-context.lws-server.resource-server -[threat]-> token-holder '200 OK — authorized as the original agent' {
+        owner-context.lws-server.resource-server -[threat]-> token-holder '200 OK — accepted as agent' {
           notes '**[assumption]** acceptance of a stolen bearer token. Impact: every resource within the realm that the agent is authorized to access. The resource server validates the JWT signature, iss, aud, exp/nbf/iat (lws10-oauth §authorization-token-validation-verification); none of those checks binds the token to the client.'
         }
       }
       when 'DPoP-bound token or expired token' {
-        owner-context.lws-server.resource-server -[check]-> token-holder '401 Unauthorized — request rejected' {
-          notes '**[check]** A DPoP-bound token requires the holder of the client key (R8); an expired token fails temporal validation (R9). If validation fails the server MUST return 401 with WWW-Authenticate (resource_metadata and an error parameter, e.g. invalid_token).'
+        owner-context.lws-server.resource-server -[check]-> token-holder '401 Unauthorized' {
+          notes '**[check]** A DPoP-bound token requires the holder of the client key (R8); an expired token fails temporal validation (R9). If validation fails the server MUST return 401 with WWW-Authenticate (resource_metadata and an error parameter, e.g. invalid_token) — request rejected.'
         }
       }
     }

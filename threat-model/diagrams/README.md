@@ -86,17 +86,23 @@ Working Group assessment.
 
 Each arrow carries two layers:
 
-1. **On the arrow** — a short payload: method + path, the key header or
-   claim, a condensed JSON body (for example `POST /token`, `grant_type=…`,
-   `resource=…`, `Authorization: Bearer …`). The text is the message itself,
-   not just a verb, so the diagram can be read without the prose. LikeC4 wraps
-   labels to about 40 characters per line and caps them at **5 lines**, so a
-   label holds the payload *summary*; the full payload is in the step notes.
-2. **In the step notes** — the complete HTTP request/response or JSON example
-   copied from the specification, plus the `[spec]`/`[assumption]`/`[R#]`
-   anchor. Notes are shown in the **Walkthrough**: click **Start** at the top
-   of a view and step through with **Next**; the active step card shows its
-   note. (Notes are not drawn next to the arrow in the plain diagram view.)
+1. **On the arrow — a short action label.** One short phrase per step (at
+   most about 32 characters, one line), e.g. `writes User CID Document`,
+   `token exchange as Client B`, `verified proof` — a quick scan of what
+   happens and who does it to whom. It is *not* the payload.
+2. **In the step notes — the detail.** The full HTTP request/response or
+   JSON example (method, path, headers, claims, bodies) copied from the
+   specification, plus the `[spec]`/`[assumption]`/`[R#]` anchor for that
+   step. Notes are shown in the **Walkthrough**: click **Start** at the top
+   of a view and step through with **Next**; the active step card shows the
+   note for that arrow. (Notes are not drawn next to the arrow in the plain
+   diagram view.)
+
+The source `.c4` files are written the same way: `'short action' { notes '''
+…full payload…''' }`. This split is deliberate — LikeC4 wraps labels at about
+40 characters per line and caps them at **5 lines**, so a payload placed on
+the arrow would be truncated; the arrow stays scannable and the payload lives
+in the note.
 
 ### Arrow colours (the relation kinds are declared in `threat-relations.c4`)
 
@@ -126,7 +132,8 @@ Payloads marked **[assumption]** (for example the illustrative `client_id`
 and `redirect_uri` in T3, or the invented rogue issuer URI in T1) are not
 examples from the specification; examples copied from the specification name
 the section they come from. When the specification gives no payload for a
-step the label says so and the note explains why.
+step the note says so and explains why (for example the R6 proof exchanges in
+T4, which the specification does not define yet).
 
 ## Updating
 
@@ -136,6 +143,8 @@ Edit the threat entry first (it is the ground truth), then the corresponding
 is still a `dynamic` view with `variant: sequence`.
 
 When adding an arrow, pick one of the relation kinds above; an arrow without a
-kind renders in the neutral grey default. Keep labels within five lines — the
-project's own check compares every source label with the exported label and
-flags a label that LikeC4 truncated.
+kind renders in the neutral grey default. Keep the arrow label to a short
+single-line action (about 32 characters) and put the payload and its sourcing
+in that step's `notes`. To verify: `likec4 export json threat-model/diagrams -o /tmp/out.json`
+and check every edge has a one-line `label` within 32 characters and that its
+`notes` (md or txt) carries the payload.

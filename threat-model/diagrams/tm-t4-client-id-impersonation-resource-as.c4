@@ -1,21 +1,20 @@
 // T4 — Client ID Impersonation (to Resource Authorization Server)
 // Ground truth: threat-model/threats/t4-client-id-impersonation-resource-server.js
-// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
-// red dashed = attacker action or assumption; red solid = harmful outcome;
-// amber dashed = open question / missing mechanism. Full legend in README.md.
+// Arrow labels are short actions for scanning; the payload shown on each
+// message and the [spec]/[assumption]/[R#] sources are in the step notes
+// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// green solid = check/mitigation (R#); red dashed = attacker action or
+// assumption; red solid = harmful outcome; amber dashed = open question.
+// Full legend in README.md.
 views {
   dynamic view tm-t4-client-id-impersonation-resource-as {
     title 'T4 — Client ID Impersonation at the Resource Authorization Server'
-    description 'Client A claims the client_id of Client B at the token endpoint. There is no redirect, so the R5 redirect check does not apply; R7 says a different mechanism is still needed. Blue solid = protocol step, green solid = check/mitigation, red dashed = attacker action or assumption, red solid = harmful outcome, amber dashed = open question. Run Start (walkthrough) to read the full payloads attached to each step.'
+    description 'Client A claims the client_id of Client B at the token endpoint. There is no redirect, so the R5 redirect check does not apply; R7 says a different mechanism is still needed.'
     variant sequence
-    app-context.lws-client -[attack]-> owner-context.lws-server.authorization-server 'POST /token (token exchange)
-grant_type=…token-exchange
-resource=https%3A%2F%2Fstorage.example%2Fstorage_1%2Fphotos%2Fimg.jpg
-subject_token=eyJ0…&subject_token_type=urn:ietf:params:oauth:token-type:id_token
-[assumed] client_id = Client B' {
+    app-context.lws-client -[attack]-> owner-context.lws-server.authorization-server 'token exchange as Client B' {
       technology 'HTTPS'
       notes '''
-        **[spec]** lws10-oauth §authorization-token-exchange-request (lws10-oauth §authorization-token-exchange-request). The client presents a valid subject_token (an authentication credential) and the resource URI that produced the 401.
+        **[spec]** lws10-oauth §authorization-token-exchange-request. The client presents a valid subject_token (an authentication credential) and the resource URI that produced the 401.
 
         ```http
         POST /token HTTP/1.1
@@ -33,14 +32,24 @@ subject_token=eyJ0…&subject_token_type=urn:ietf:params:oauth:token-type:id_tok
     }
     alt 'client authentication at the token endpoint (R6 / R7)' {
       when 'R6 — proof from the User Authorization Server (Transfer)' {
-        owner-context.lws-server.authorization-server -[protocol]-> idp-context.identity-provider 'asks User Authorization Server to verify the client'
-        idp-context.identity-provider -[protocol]-> app-context.lws-client 'issues a proof of client identity'
-        app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'presents the proof with the request'
-        owner-context.lws-server.authorization-server -[protocol]-> idp-context.identity-provider 'verifies the proof is authentic'
-        idp-context.identity-provider -[protocol]-> owner-context.lws-server.authorization-server 'proof authentic'
+        owner-context.lws-server.authorization-server -[protocol]-> idp-context.identity-provider 'asks User AS to verify client' {
+          notes '**[spec] R6** (proposed Transfer): the User Authorization Server verifies the identity of the Client. The specification does not define a payload or a concrete message exchange for this proof; the five steps in this branch are illustrative of R6 only.'
+        }
+        idp-context.identity-provider -[protocol]-> app-context.lws-client 'issues proof of client identity' {
+          notes '**[spec] R6** (proposed Transfer): the User Authorization Server issues a proof accompanying the Client request to the Resource Authorization Server. No payload is specified.'
+        }
+        app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'presents proof with request' {
+          notes '**[spec] R6** (proposed Transfer): the proof accompanies the Client request to the Resource Authorization Server. No payload is specified.'
+        }
+        owner-context.lws-server.authorization-server -[protocol]-> idp-context.identity-provider 'verifies proof authenticity' {
+          notes '**[spec] R6** (proposed Transfer): the Resource Authorization Server verifies that the proof is authentic with the User Authorization Server. No payload is specified.'
+        }
+        idp-context.identity-provider -[protocol]-> owner-context.lws-server.authorization-server 'proof authentic' {
+          notes '**[spec] R6** (proposed Transfer): the User Authorization Server confirms the proof is authentic. No payload is specified.'
+        }
       }
       when 'R7 — verification by the Resource Authorization Server (mechanism not specified)' {
-        owner-context.lws-server.authorization-server -[open]-> owner-context.lws-server.authorization-server 'must verify client identity without a redirect' {
+        owner-context.lws-server.authorization-server -[open]-> owner-context.lws-server.authorization-server 'must verify client, no redirect' {
           notes '''
             **[open]** R7: "An appropriate different mechanism is therefore needed."
             No mechanism is specified yet; until one is, the server has no defined check for the claimed client_id.
@@ -49,8 +58,7 @@ subject_token=eyJ0…&subject_token_type=urn:ietf:params:oauth:token-type:id_tok
         }
       }
     }
-    owner-context.lws-server.authorization-server -[threat]-> app-context.lws-client '200 OK — token issued for the claimed client_id
-{"access_token":"eyJ0eXAiOiJ...","token_type":"Bearer","expires_in":300}' {
+    owner-context.lws-server.authorization-server -[threat]-> app-context.lws-client '200 OK — token for Client B' {
       notes '''
         **[assumption]** reached when no client verification binds the request to Client A.
 

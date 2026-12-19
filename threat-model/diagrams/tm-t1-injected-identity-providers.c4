@@ -1,57 +1,98 @@
 // T1 — Injected Identity Providers
 // Ground truth: threat-model/threats/t1-injected-identity-providers.js
-// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
-// red dashed = attacker action or assumption; red solid = harmful outcome;
-// amber dashed = open question / missing mechanism. Full legend in README.md.
+// Arrow labels are short actions for scanning; the payload shown on each
+// message and the [spec]/[assumption]/[R#] sources are in the step notes
+// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// green solid = check/mitigation (R#); red dashed = attacker action or
+// assumption; red solid = harmful outcome; amber dashed = open question.
+// Full legend in README.md.
 views {
   dynamic view tm-t1-injected-identity-providers {
     title 'T1 — Injected Identity Providers'
     description 'A client that has write permission on the User CID Document replaces the designated issuer with one it controls. Responses R1 (access control on the CID Document) and R2 (host the CID Document outside LWS) reduce the exposure.'
     variant sequence
-    app-context.lws-client -[attack]-> cid-context.controlled-identifier 'writes User CID Document
-{"@context":["https://www.w3.org/ns/cid/v1"],"id":"https://id.example/agent",
-"authentication":[{"id":"https://id.example/agent#c1f52577",
-"type":"JsonWebKey","controller":"https://id.example/agent","publicKeyJwk":{"kid":"…"}}]}' {
+    app-context.lws-client -[attack]-> cid-context.controlled-identifier 'writes User CID Document' {
       notes '''
         [assumption] the client holds write access to the CID Document, which is a storage resource in this model.
-        [spec] document shape from the Controlled Identifier Document example (lws10-authn-ssi-cid).
+
+        [spec] document shape from the Controlled Identifier Document example (lws10-authn-ssi-cid §Authentication Credential Validation):
+        ```json
+        {
+          "@context": ["https://www.w3.org/ns/cid/v1"],
+          "id": "https://id.example/agent",
+          "authentication": [{
+            "id": "https://id.example/agent#c1f52577",
+            "type": "JsonWebKey",
+            "controller": "https://id.example/agent",
+            "publicKeyJwk": { "kid": "c1f52577", … }
+          }]
+        }
+        ```
         [R1] access control protection: only trustworthy clients may modify the CID Document.
       '''
     }
-    app-context.lws-client -[attack]-> cid-context.controlled-identifier 'injects a malicious issuer it controls
-"authentication":[{"type":"JsonWebKey",
-"controller":"https://rogue.example/issuer"}]' {
-      notes '[assumption] the attacker-controlled issuer replaces the User-chosen issuer in the document.'
+    app-context.lws-client -[attack]-> cid-context.controlled-identifier 'injects malicious issuer' {
+      notes '''
+        [assumption] the attacker-controlled issuer replaces the User-chosen issuer in the document:
+        ```json
+        "authentication": [{ "type": "JsonWebKey", "controller": "https://rogue.example/issuer" }]
+        ```
+      '''
     }
     rogue-issuer -[attack]-> cid-context.controlled-identifier 'is now the designated issuer' {
       notes '[spec] the CID Document designates which User Authorization Server(s) handle authentication (F1).'
     }
     alt 'verification by the relying parties' {
       when 'authorization server and resource server trust the designated issuer' {
-        owner-context.lws-server.authorization-server -[protocol]-> cid-context.controlled-identifier 'F5 verifies identity provider
-GET https://id.example/agent'
-        cid-context.controlled-identifier -[protocol]-> owner-context.lws-server.authorization-server '200 OK
-"authentication":[{"type":"JsonWebKey",
-"controller":"https://rogue.example/issuer"}]'
-        owner-context.lws-server.resource-server -[protocol]-> cid-context.controlled-identifier 'reads the same CID Document
-GET https://id.example/agent'
-        cid-context.controlled-identifier -[protocol]-> owner-context.lws-server.resource-server '200 OK
-"authentication":[{"controller":"https://rogue.example/issuer"}]'
-        rogue-issuer -[attack]-> app-context.lws-client 'issues credentials for the impersonated User
-{"iss":"https://rogue.example/issuer",
-"sub":"https://id.example/agent"}' {
-          notes '[assumption] the attacker-controlled issuer signs credentials claiming the User.'
+        owner-context.lws-server.authorization-server -[protocol]-> cid-context.controlled-identifier 'F5 verifies identity provider' {
+          notes '**[spec]** F5: `GET https://id.example/agent` — the authorization server reads the CID Document to discover the identity provider.'
         }
-        app-context.lws-client -[threat]-> owner-context.lws-server.resource-server 'access token presented as the impersonated User
-Authorization: Bearer eyJ0eXAiOiJ…' {
-          notes '[assumption] user impersonation follows because both verifiers trust the injected issuer.'
+        cid-context.controlled-identifier -[protocol]-> owner-context.lws-server.authorization-server '200 OK — CID Document' {
+          notes '''
+            `200 OK` body excerpt:
+            ```json
+            "authentication": [{ "type": "JsonWebKey", "controller": "https://rogue.example/issuer" }]
+            ```
+          '''
+        }
+        owner-context.lws-server.resource-server -[protocol]-> cid-context.controlled-identifier 'reads same CID Document' {
+          notes '**[spec]** `GET https://id.example/agent` — the resource server reads the same document.'
+        }
+        cid-context.controlled-identifier -[protocol]-> owner-context.lws-server.resource-server '200 OK — CID Document' {
+          notes '''
+            `200 OK` body excerpt:
+            ```json
+            "authentication": [{ "controller": "https://rogue.example/issuer" }]
+            ```
+          '''
+        }
+        rogue-issuer -[attack]-> app-context.lws-client 'issues forged credentials' {
+          notes '''
+            [assumption] the attacker-controlled issuer signs credentials claiming the User:
+            ```json
+            {
+              "iss": "https://rogue.example/issuer",
+              "sub": "https://id.example/agent"
+            }
+            ```
+          '''
+        }
+        app-context.lws-client -[threat]-> owner-context.lws-server.resource-server 'token presented as User' {
+          notes '''
+            [assumption] user impersonation follows because both verifiers trust the injected issuer.
+            The request presents the token as the impersonated User:
+            ```http
+            Authorization: Bearer eyJ0eXAiOiJ…
+            ```
+          '''
         }
       }
       when 'R1 — access control blocks the write / R2 — CID Document hosted externally' {
-        app-context.lws-client -[check]-> cid-context.controlled-identifier 'write rejected or not possible through LWS' {
+        app-context.lws-client -[check]-> cid-context.controlled-identifier 'write blocked (R1 / R2)' {
           notes '''
-            [R1] access control protection on the CID Document.
+            [R1] access control protection on the CID Document: only trustworthy clients may modify it.
             [R2] external CID Document is not an LWS storage resource; protection then depends on the external service (out of scope here).
+            Result: the write is rejected, or is not possible through LWS.
           '''
         }
       }

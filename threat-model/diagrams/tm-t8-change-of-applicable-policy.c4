@@ -1,15 +1,17 @@
 // T8 — Change of Applicable Policy via Up Link
 // Ground truth: threat-model/threats/t8-change-of-applicable-policy.js
-// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
-// red dashed = attacker action or assumption; red solid = harmful outcome;
-// amber dashed = open question / missing mechanism. Full legend in README.md.
+// Arrow labels are short actions for scanning; the payload shown on each
+// message and the [spec]/[assumption]/[R#] sources are in the step notes
+// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// green solid = check/mitigation (R#); red dashed = attacker action or
+// assumption; red solid = harmful outcome; amber dashed = open question.
+// Full legend in README.md.
 views {
   dynamic view tm-t8-change-of-applicable-policy {
     title 'T8 — Change of Applicable Policy via the Up Link'
-    description 'Policies are expressed in terms of a resource position in the containment hierarchy. Changing the up link may widen or narrow the set of agents that can access the resource, without any policy being edited and without the content changing. R12 (surface the policy difference before the move) is a proposed response; the spec leaves the mechanism out of scope. Blue solid = protocol step, green solid = check/mitigation, red dashed = attacker action or assumption, red solid = harmful outcome. Run Start (walkthrough) to read the notes attached to each step.'
+    description 'Policies are expressed in terms of a resource position in the containment hierarchy. Changing the up link may widen or narrow the set of agents that can access the resource, without any policy being edited and without the content changing. R12 (surface the policy difference before the move) is a proposed response; the spec leaves the mechanism out of scope.'
     variant sequence
-    app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'PATCH /9b1e07a4 (change up link)
-[{"op":"replace","path":"/linkset/0/up/0/href","value":"https://storage.example/c2a71f60"}]' {
+    app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'PATCH move to another container' {
       notes '''
         **[spec]** lws10-core §moving-resources: the up link is the relation whose target is the parent container; changing it changes the resource position in the containment hierarchy. Example PATCH:
         ```http
@@ -24,29 +26,34 @@ views {
     }
     alt 'R12 — surfacing the policy difference (proposed; mechanism out of scope of the spec)' {
       when 'policy difference surfaced before the move' {
-        app-context.lws-client -[open]-> owner-context.lws-server.resource-server 'asks for the applicable policy of the destination container' {
-          notes '**[open] R12** what the server would return is not defined: the specification says how an implementation makes this consequence visible is outside its scope.'
+        app-context.lws-client -[open]-> owner-context.lws-server.resource-server 'asks destination policy' {
+          notes '**[open] R12** what the server would return is not defined: the specification says how an implementation makes this consequence visible is outside its scope. The client asks for the applicable policy of the destination container.'
         }
-        owner-context.lws-server.resource-server -[open]-> app-context.lws-client 'policy of destination (wider or narrower agent set)' {
-          notes '**[open]** the concrete policy representation is not specified.'
+        owner-context.lws-server.resource-server -[open]-> app-context.lws-client 'returns destination policy' {
+          notes '**[open]** the concrete policy representation is not specified. The destination policy governs a wider or narrower agent set.'
         }
-        app-context.lws-client -[check]-> agent 'shows the policy difference to the storage controller / agent' {
-          notes '**[check] R12** making the consequence visible to the storage controller and to the agent requesting the move is a useful mitigation, though how an implementation does so is outside the scope.'
+        app-context.lws-client -[check]-> agent 'surfaces policy difference' {
+          notes '**[check] R12** making the consequence visible to the storage controller and to the agent requesting the move is a useful mitigation, though how an implementation does so is outside the scope. The client shows the policy difference to the storage controller / agent.'
         }
-        agent -[check]-> app-context.lws-client 'agent decides whether to proceed'
+        agent -[check]-> app-context.lws-client 'decides whether to proceed' {
+          notes '**[check] R12** (proposed) with the policy difference surfaced, the agent can decide whether to proceed.'
+        }
       }
       when 'not surfaced — move proceeds unnoticed' {
-        app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'up link changed without telling the agent'
-        owner-context.lws-server.resource-server -[threat]-> app-context.lws-client 'HTTP/1.1 204 No Content
-ETag: "meta-v4"
-Link: <…/c2a71f60>; rel="up"
-policy applicable to the new position now governs access' {
+        app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'moves resource silently' {
+          notes '**[assumption]** the up link is changed without telling the agent; the move proceeds without the policy difference being surfaced.'
+        }
+        owner-context.lws-server.resource-server -[threat]-> app-context.lws-client '204 — new policy now applies' {
           notes '''
-            **[spec]** the 204 response from the moving-resources example; the response carries the new up link, not the policy difference.
-
+            **[spec]** the 204 response from the moving-resources example; the response carries the new up link, not the policy difference:
+            ```http
+            HTTP/1.1 204 No Content
+            ETag: "meta-v4"
+            Link: <https://storage.example/c2a71f60>; rel="up"
+            ```
             **[assumption]** no policy was edited and the resource content did not change.
 
-            Impact: a wider set of agents can access the resource (or a narrower one loses it).
+            Impact: the policy applicable to the new position now governs access — a wider set of agents can access the resource (or a narrower one loses it).
           '''
         }
       }

@@ -1,20 +1,19 @@
 // T6 — Subscription Abuse and Notification Flooding
 // Ground truth: threat-model/threats/t6-subscription-abuse.js
-// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
-// red dashed = attacker action or assumption; red solid = harmful outcome;
-// amber dashed = open question / missing mechanism. Full legend in README.md.
+// Arrow labels are short actions for scanning; the payload shown on each
+// message and the [spec]/[assumption]/[R#] sources are in the step notes
+// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// green solid = check/mitigation (R#); red dashed = attacker action or
+// assumption; red solid = harmful outcome; amber dashed = open question.
+// Full legend in README.md.
 views {
   dynamic view tm-t6-subscription-abuse {
     title 'T6 — Subscription Abuse and Notification Flooding'
-    description 'A subscriber or an attacker that can reach a notification endpoint creates subscriptions or drives delivery without rate limiting or endpoint verification. R10 (rate limiting and endpoint verification) is suggested, not required. The model has no notification-specific element; the capability is treated as part of the LWS Storage served by the Resource Server. Blue solid = protocol step, green solid = check/mitigation, red dashed = attacker action or assumption. Run Start (walkthrough) to read the full payloads attached to each step.'
+    description 'A subscriber or an attacker that can reach a notification endpoint creates subscriptions or drives delivery without rate limiting or endpoint verification. R10 (rate limiting and endpoint verification) is suggested, not required. The model has no notification-specific element; the capability is treated as part of the LWS Storage served by the Resource Server.'
     variant sequence
-    subscriber -[attack]-> owner-context.lws-server.resource-server 'POST /subscriptions (repeated)
-{"@context":["https://www.w3.org/ns/lws/v1"],
-"type":"WebhookSubscription",
-"topic":["https://storage.example/alice/notes/"],
-"inbox":"https://receiver.example/hooks/lws"}' {
+    subscriber -[attack]-> owner-context.lws-server.resource-server 'creates repeated subscriptions' {
       notes '''
-        Subscription request shape from lws10-core §subscription-request:
+        **[spec]** lws10-core §subscription-request — subscription request shape:
         ```http
         POST /subscriptions HTTP/2
         Host: notification.example
@@ -34,9 +33,10 @@ views {
       '''
     }
     loop 'without rate limiting or endpoint verification' {
-      subscriber -[attack]-> owner-context.lws-server.resource-server 'repeated subscriptions or notification delivery'
-      owner-context.lws-server.resource-server -[threat]-> subscriber 'notification delivery
-{"type":"Notification","activity":{"type":["Delete"],…}}' {
+      subscriber -[attack]-> owner-context.lws-server.resource-server 'repeats request / delivery' {
+        notes '**[assumption]** the subscription request or the delivery is repeated without rate limiting or endpoint verification.'
+      }
+      owner-context.lws-server.resource-server -[threat]-> subscriber 'notification delivery' {
         notes '''
           **[spec]** notification envelope shape from lws10-core §notification-data-model example (Delete):
           ```json
@@ -65,10 +65,14 @@ views {
     }
     alt 'R10 — mitigations suggested in the Security Considerations' {
       when 'rate limiting in force' {
-        owner-context.lws-server.resource-server -[check]-> subscriber 'throttled delivery'
+        owner-context.lws-server.resource-server -[check]-> subscriber 'throttles delivery' {
+          notes '**[check] R10** rate limiting bounds the volume of subscriptions and notification delivery; the Security Considerations suggest it.'
+        }
       }
       when 'endpoint verification in force' {
-        owner-context.lws-server.resource-server -[check]-> subscriber 'delivery only to a verified endpoint'
+        owner-context.lws-server.resource-server -[check]-> subscriber 'delivers to verified endpoint' {
+          notes '**[check] R10** endpoint verification is suggested to prevent abuse of the subscription mechanism.'
+        }
       }
     }
   }

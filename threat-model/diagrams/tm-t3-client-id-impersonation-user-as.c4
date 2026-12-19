@@ -1,35 +1,47 @@
 // T3 — Client ID Impersonation (to User Authorization Server)
 // Ground truth: threat-model/threats/t3-client-id-impersonation.js
-// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
-// red dashed = attacker action or assumption; red solid = harmful outcome;
-// amber dashed = open question / missing mechanism. Full legend in README.md.
+// Arrow labels are short actions for scanning; the payload shown on each
+// message and the [spec]/[assumption]/[R#] sources are in the step notes
+// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// green solid = check/mitigation (R#); red dashed = attacker action or
+// assumption; red solid = harmful outcome; amber dashed = open question.
+// Full legend in README.md.
 views {
   dynamic view tm-t3-client-id-impersonation-user-as {
     title 'T3 — Client ID Impersonation at the User Authorization Server'
-    description 'Client A claims to be Client B during authentication at the User Authorization Server. R5 checks the client environment (e.g. redirect URL) against the Client CID Document. Blue solid = protocol step, green solid = check/mitigation, red dashed = attacker action or assumption, red solid = harmful outcome. Run Start (walkthrough) to read the notes attached to each step.'
+    description 'Client A claims to be Client B during authentication at the User Authorization Server. R5 checks the client environment (e.g. redirect URL) against the Client CID Document.'
     variant sequence
-    app-context.lws-client -[attack]-> idp-context.identity-provider 'authentication request as Client B (client_id, redirect URL)
-GET …/authorize?client_id=https%3A%2F%2Fclient-b.example%2Fid&redirect_uri=https%3A%2F%2F…' {
+    app-context.lws-client -[attack]-> idp-context.identity-provider 'authenticates as Client B' {
       technology 'HTTPS'
       notes '''
         **[spec]** lws10-oauth: the client authenticates at the User Authorization Server; the Client CID Document names the client environment (R5).
 
-        **[assumption]** Client A claims the identity of Client B in this request.
-
-        **[assumption]** the parameter names `client_id` and `redirect_uri` are illustrative: the current LWS OAuth profile does not normatively define this authorization request, it describes the redirect/environment check only in the threat response R5. Placeholder values: `client_id` = Client B, `redirect_uri` = its registered location.
+        **[assumption]** Client A claims the identity of Client B in this request. Illustrative request (parameter names are placeholders; the current LWS OAuth profile does not normatively define this authorization request, it describes the redirect/environment check only in the threat response R5):
+        ```http
+        GET …/authorize?client_id=https%3A%2F%2Fclient-b.example%2Fid&redirect_uri=https%3A%2F%2F…
+        ```
+        Placeholder values: `client_id` = Client B, `redirect_uri` = its registered location.
       '''
     }
     alt 'R5 — CID and environment verification by the User Authorization Server' {
       when 'registered environment matches (trusted)' {
-        idp-context.identity-provider -[protocol]-> cid-context.controlled-identifier 'reads the Client CID Document'
-        cid-context.controlled-identifier -[protocol]-> idp-context.identity-provider 'registered redirect / environment for Client B
-{ "redirect_uri": "https://…" }' {
-          notes '**[spec]** the Client CID Document specifies the environment, e.g. redirect URL (R5). The concrete field shape is not normatively defined by the current draft.'
+        idp-context.identity-provider -[protocol]-> cid-context.controlled-identifier 'reads Client CID Document' {
+          notes '**[spec]** F5/R5: the User Authorization Server reads the Client CID Document to check the client environment (e.g. redirect URL).'
         }
-        idp-context.identity-provider -[check]-> idp-context.identity-provider 'compares request environment with the CID Document' {
+        cid-context.controlled-identifier -[protocol]-> idp-context.identity-provider 'returns registered environment' {
+          notes '''
+            **[spec]** the Client CID Document specifies the environment, e.g. redirect URL (R5). The concrete field shape is not normatively defined by the current draft. Illustrative:
+            ```json
+            { "redirect_uri": "https://…" }
+            ```
+          '''
+        }
+        idp-context.identity-provider -[check]-> idp-context.identity-provider 'compares environment to CID' {
           notes '**[check]** R5: the response is sent only to a location trusted by the claimed Client CID Document.'
         }
-        idp-context.identity-provider -[protocol]-> app-context.lws-client 'response delivered to the registered location'
+        idp-context.identity-provider -[protocol]-> app-context.lws-client 'responds to registered location' {
+          notes '**[check]** R5: the response is delivered to the registered location that is trusted by the claimed Client CID Document.'
+        }
       }
       when 'registered location compromised or mismatch' {
         idp-context.identity-provider -[threat]-> app-context.lws-client 'impersonation not blocked' {

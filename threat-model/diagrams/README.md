@@ -36,7 +36,7 @@ live preview.
 | File | Role |
 | --- | --- |
 | `likec4.config.json` | Defines the `lws-threat-model` project and pulls in the shared architecture model from `../../lws10-core/diagrams` via `include.paths`. |
-| `threat-actors.c4` | Analysis-only participants (Attacker, Malicious Client, Normal Client (Client B), Rogue Issuer, Token Holder, Unauthorized Agent, Subscriber, Abusive Subscriber, Identifier Reader, Untrusted Authorization Server, Malicious Resource Server). They are not part of the LWS architecture and appear only in these views. |
+| `threat-actors.c4` | Analysis-only participants (Attacker, Malicious Client, Normal Client (Client B), Malicious Issuer, Token Holder, Unauthorized Agent, Subscriber, Abusive Subscriber, Identifier Reader, Untrusted Authorization Server, Malicious Resource Server). They are not part of the LWS architecture and appear only in these views. |
 | `tm-t<n>-*.c4` | One dynamic view per threat, named `tm-t<n>-…`, so it can be referenced from the threat entry or a review comment. |
 
 The core model (`lws10-core/diagrams/lws10-core.c4`) is unchanged and remains
@@ -72,7 +72,7 @@ earlier step order, the spec anchor, and what was changed or deliberately kept.
 
 - **T1** shows the Normal Client (`app-context.lws-client`, P3) and the red
   `malicious-client` together. The normal client reads the tampered CID
-  Document (F3), requests a credential from the injected issuer (F4), and
+  Document (F3), requests a credential from the Malicious Issuer (F4), and
   unknowingly receives forged credentials. It then **acts on what it received**:
   presents that credential in token exchange (F8). Only as part of handling
   F8 does the AS read the tampered CID Document (F5), fetch the signing key
@@ -220,7 +220,8 @@ in the note.
 | amber, dashed | `open` | an open question / a mechanism the specification does not define |
 
 Participants that represent adversaries (`attacker`, `malicious-client`,
-`rogue-issuer`, `token-holder`, `unauthorized-agent`, `untrusted-as`,
+`rogue-issuer` (its LikeC4 id; displayed as **Malicious Issuer**, following T1's
+"malicious *issuer*" wording), `token-holder`, `unauthorized-agent`, `untrusted-as`,
 `malicious-rs`, `abusive-subscriber` in `threat-actors.c4`) are drawn in red.
 Neutral analysis-only participants are `client-b` (legitimate Client B),
 `subscriber` (authorised subscriber in T12) and `observer` (an identifier
@@ -239,7 +240,8 @@ itself defines; red and amber are the discussion material.
 - `[open]` — a question to settle in review.
 
 Payloads marked **[assumption]** (for example the illustrative `client_id`
-and `redirect_uri` in T3, or the invented rogue issuer URI in T1) are not
+and `redirect_uri` in T3, or the invented `rogue.example` placeholder URI of the
+Malicious Issuer in T1) are not
 examples from the specification; examples copied from the specification name
 the section they come from. When the specification gives no payload for a
 step the note says so and explains why (for example the R6 proof exchanges in

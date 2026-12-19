@@ -14,7 +14,7 @@ model {
   actor client-b 'Normal Client (Client B)' {
     description 'The normal, legitimate client whose identity Client A claims in T3/T4. Its own protocol steps are drawn in blue, not red (analysis-only).'
   }
-  actor rogue-issuer 'Rogue Issuer (attacker-controlled)' {
+  actor rogue-issuer 'Malicious Issuer' {
     description 'An issuer injected into the CID Document that the attacker controls (analysis-only).'
     style { color red }
   }

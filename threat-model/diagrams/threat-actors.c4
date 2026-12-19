@@ -8,11 +8,11 @@ model {
     style { color red }
   }
   actor malicious-client 'Malicious Client' {
-    description 'An attacker-controlled client: the "Client" that tampers with the CID Document in T1, and Client A impersonating Client B in T3/T4. Distinct from the ordinary LWS Client (P3) of the architecture model (analysis-only).'
+    description 'An attacker-controlled client: the "Client" that tampers with the CID Document in T1, and Client A impersonating Client B in T3/T4. Shown alongside the normal client, never as a replacement for it (analysis-only).'
     style { color red }
   }
-  actor client-b 'Client B (legitimate)' {
-    description 'The legitimate client whose identity Client A claims (analysis-only).'
+  actor client-b 'Normal Client (Client B)' {
+    description 'The normal, legitimate client whose identity Client A claims in T3/T4. Its own protocol steps are drawn in blue, not red (analysis-only).'
   }
   actor rogue-issuer 'Rogue Issuer (attacker-controlled)' {
     description 'An issuer injected into the CID Document that the attacker controls (analysis-only).'

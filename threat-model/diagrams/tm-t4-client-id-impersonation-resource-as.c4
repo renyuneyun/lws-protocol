@@ -7,14 +7,38 @@
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
 //
-// Participant note: the impostor Client A is `malicious-client` (analysis-only),
-// not the ordinary LWS Client (P3). Client B is the legitimate client whose
-// client_id is claimed; the R6 proof flow, if it existed, would involve Client A.
+// Participant note (two distinct clients — BOTH stay in this view):
+//   * `client-b` is the normal, legitimate Normal Client (Client B). It first
+//     performs its own ordinary token exchange and receives an access token
+//     for itself. That is the legitimate baseline, not part of the attack.
+//   * `malicious-client` (red, analysis-only) is Client A, the impostor that
+//     claims Client B's client_id at the token endpoint, receives any R6
+//     proof for that request, and obtains the token issued for Client B.
+// Do not remove the normal client: it is the identity being impersonated.
 views {
   dynamic view tm-t4-client-id-impersonation-resource-as {
     title 'T4 — Client ID Impersonation at the Resource Authorization Server'
-    description 'Client A claims the client_id of Client B at the token endpoint. There is no redirect, so the R5 redirect check does not apply; R7 says a different mechanism is still needed.'
+    description 'A normal Client B performs its own token exchange. A malicious Client A claims Client B\'s client_id at the token endpoint; there is no redirect, so the R5 redirect check does not apply and R7 says a different mechanism is still needed.'
     variant sequence
+    client-b -[protocol]-> owner-context.lws-server.authorization-server 'token exchange as itself' {
+      technology 'HTTPS'
+      notes '''
+        **[spec]** lws10-oauth §authorization-token-exchange-request: a normal client presents its own valid authentication credential and the resource URI that produced the 401. Request shape from the specification's example; produced below for the legitimate Client B exchanging its own credential.
+      '''
+    }
+    owner-context.lws-server.authorization-server -[protocol]-> client-b '200 OK — own access token' {
+      notes '''
+        **[spec]** lws10-oauth §authorization-token-exchange-response — example success response, sent to the legitimate Client B:
+        ```json
+        {
+          "access_token": "eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...DeWt4QuZXso",
+          "token_type": "Bearer",
+          "expires_in": 300
+        }
+        ```
+        **[assumption]** this is the legitimate baseline: Client B, using its own client identity, obtains a token for itself. The attack below replaces this client with the separate malicious client (Client A).
+      '''
+    }
     malicious-client -[attack]-> owner-context.lws-server.authorization-server 'token exchange as Client B' {
       technology 'HTTPS'
       notes '''

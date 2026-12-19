@@ -36,7 +36,7 @@ live preview.
 | File | Role |
 | --- | --- |
 | `likec4.config.json` | Defines the `lws-threat-model` project and pulls in the shared architecture model from `../../lws10-core/diagrams` via `include.paths`. |
-| `threat-actors.c4` | Analysis-only participants (Attacker, Client B, Rogue Issuer, Token Holder, Unauthorized Agent, Subscriber, Identifier Reader, Untrusted Authorization Server). They are not part of the LWS architecture and appear only in these views. |
+| `threat-actors.c4` | Analysis-only participants (Attacker, Malicious Client, Normal Client (Client B), Rogue Issuer, Token Holder, Unauthorized Agent, Subscriber, Abusive Subscriber, Identifier Reader, Untrusted Authorization Server, Malicious Resource Server). They are not part of the LWS architecture and appear only in these views. |
 | `tm-t<n>-*.c4` | One dynamic view per threat, named `tm-t<n>-…`, so it can be referenced from the threat entry or a review comment. |
 
 The core model (`lws10-core/diagrams/lws10-core.c4`) is unchanged and remains
@@ -48,10 +48,10 @@ different LikeC4 project, references to core elements use their full FQN, e.g.
 
 | Threat | Severity | Elements (from threat) | View id | Steps |
 | --- | --- | --- | --- | --- |
-| T1 Injected Identity Providers | High | P1, C2, C3, C4 | `tm-t1-injected-identity-providers` | 10 |
+| T1 Injected Identity Providers | High | P1, C2, C3, C4 | `tm-t1-injected-identity-providers` | 13 |
 | T2 Impersonation through Credentials | High | P3, P4, P5 | `tm-t2-impersonation-through-credentials` | 9 |
 | T3 Client ID Impersonation (User AS) | Medium | P3, P2 | `tm-t3-client-id-impersonation-user-as` | 6 |
-| T4 Client ID Impersonation (Resource AS) | Critical | P2, P3, P5 | `tm-t4-client-id-impersonation-resource-as` | 8 |
+| T4 Client ID Impersonation (Resource AS) | Critical | P2, P3, P5 | `tm-t4-client-id-impersonation-resource-as` | 10 |
 | T5 Access Token Replay | High | P4, P5, C4, F8, F14 | `tm-t5-access-token-replay` | 6 |
 | T6 Subscription Abuse | Medium | P4, C4 | `tm-t6-subscription-abuse` | 5 |
 | T7 Privilege Combination on Move | Medium | P4, C4, F14 | `tm-t7-privilege-combination-on-move` | 7 |
@@ -70,6 +70,16 @@ Working Group assessment.
   authorization servers; they are kept as separate views because T3 can use a
   redirect-based check and T4 has no redirect. T4's second `alt` branch records
   that R7's verification mechanism is still unspecified.
+- **T1, T3 and T4 each show two clients.** T1 shows the Normal Client
+  (`app-context.lws-client`, P3) doing its ordinary F3 discovery alongside the
+  red `malicious-client` that writes the CID Document and presents the forged
+  token. T3 shows the legitimate `client-b` (Normal Client (Client B)) and the
+  impostor `malicious-client` (Client A). T4 shows Client B's own legitimate
+  token exchange first, then the malicious Client A's impersonation. The
+  normal client is never replaced by the malicious one. T2 is the exception:
+  its threat text names the LWS Client itself as the potentially untrusted
+  party, so the same P3 is used for both its benign and its offending steps.
+  See `sources/lws-tm-review-20261205/actor-conflation-audit.md`.
 - **T5** and **T11** follow the post-#325 OAuth wording: audience is a
   **realm URI**, and discovery uses the `WWW-Authenticate` `realm` /
   `resource_metadata` challenge with the two Realm Binding checks.
@@ -122,15 +132,7 @@ Neutral analysis-only participants are `client-b` (legitimate Client B),
 reader in T10). Everything blue is therefore something the specification
 itself defines; red and amber are the discussion material.
 
-**Keep the adversary separate from the ordinary architecture actor.** A red
-`attack` arrow must originate from a red adversarial participant, not from an
-ordinary `app-context.lws-client` (P3), Resource Server (P4), Authorization
-Server (P5), IdP (P2), Controlled Identifier (P1) or Agent (E1). The one
-deliberate exception is T2, where the threat text itself names the LWS Client
-as the party acting without the User's consent (see the comment at the top of
-`tm-t2-impersonation-through-credentials.c4` and
-`sources/lws-tm-review-20261205/actor-conflation-audit.md`). If a new view
-needs an attacker, add an analysis-only `actor` here with `style { color red }`.
+**Keep the adversary separate from the ordinary architecture actor — and keep both.** A red `attack` arrow must originate from a red adversarial participant, not from an ordinary `app-context.lws-client` (P3), Resource Server (P4), Authorization Server (P5), IdP (P2), Controlled Identifier (P1) or Agent (E1). Do **not** solve this by replacing the ordinary actor with the malicious one and dropping the ordinary actor from the view: where a threat story involves both (T1, T3, T4) the normal client stays in the diagram and the malicious client is added alongside it. T1 shows the Normal Client (`app-context.lws-client`, P3) doing its ordinary F3 discovery while `malicious-client` does the writing/injection; T3/T4 show the legitimate `client-b` ("Normal Client (Client B)") alongside `malicious-client` (Client A). The one deliberate exception in which an ordinary actor is the offending party is T2, where the threat text itself names the LWS Client as the party acting without the User's consent (see the comment at the top of `tm-t2-impersonation-through-credentials.c4` and `sources/lws-tm-review-20261205/actor-conflation-audit.md`). If a new view needs an attacker, add an analysis-only `actor` here with `style { color red }`; if a normal actor also takes part, include it too.
 
 ### Legend used inside step notes
 

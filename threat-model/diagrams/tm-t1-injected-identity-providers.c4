@@ -7,19 +7,29 @@
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
 //
-// Participant note: the "Client" of the threat text that tampers the CID
-// Document is drawn as `malicious-client` (Client A, analysis-only), NOT as
-// the ordinary `app-context.lws-client` (P3). The ordinary LWS Client is
-// "an HTTP client that complies with the LWS Protocol"; it is the legitimate
-// client that the relying parties and, in the R6 branch, the proof flow use.
+// Participant note (two distinct clients — BOTH stay in this view):
+//   * `malicious-client` (red, analysis-only) is the Malicious Client: the
+//     Client of the threat text that has write permission on the User CID
+//     Document and injects the issuer it controls. Every attack step comes
+//     from it or from the rogue issuer it controls.
+//   * `app-context.lws-client` (P3) is the Normal Client: the ordinary LWS
+//     Client that complies with the protocol and is not the tampering party.
+//     It is the victim of the injected designation: following F3 it reads the
+//     now-tampered CID Document and is directed to the rogue issuer, requests
+//     a credential (F4), unknowingly receives forged credentials, and
+//     presents the token as the User.
+// Do not remove the normal client: both the malicious writer and the normal
+// client are participants in the T1 story. The normal client's F3/F4 steps
+// are legitimate protocol steps misdirected by the tampered document; its
+// final presentation is the harmful outcome, not an attacker action.
 views {
   dynamic view tm-t1-injected-identity-providers {
     title 'T1 — Injected Identity Providers'
-    description 'A malicious client that has write permission on the User CID Document replaces the designated issuer with one it controls. Responses R1 (access control on the CID Document) and R2 (host the CID Document outside LWS) reduce the exposure.'
+    description 'A malicious client that has write permission on the User CID Document replaces the designated issuer with one it controls. A normal LWS Client reads the tampered document to discover its authentication service (F3), requests a credential from the injected issuer (F4), unknowingly receives forged credentials, and presents the token as the User; relying parties that trust the designated issuer accept it. Responses R1 (access control on the CID Document) and R2 (host the CID Document outside LWS) reduce the exposure.'
     variant sequence
     malicious-client -[attack]-> cid-context.controlled-identifier 'writes User CID Document' {
       notes '''
-        [assumption] the malicious client holds write access to the CID Document, which is a storage resource in this model.
+        [assumption] the malicious client holds write access to the CID Document, which is a storage resource in this model. This is the Malicious Client, a separate participant from the normal LWS Client that reads the document below.
 
         [spec] document shape from the Controlled Identifier Document example (lws10-authn-ssi-cid §Authentication Credential Validation):
         ```json
@@ -48,6 +58,32 @@ views {
     rogue-issuer -[attack]-> cid-context.controlled-identifier 'is now the designated issuer' {
       notes '[spec] the CID Document designates which User Authorization Server(s) handle authentication (F1).'
     }
+    app-context.lws-client -[protocol]-> cid-context.controlled-identifier 'discovers AuthN service (F3)' {
+      technology 'HTTPS'
+      notes '''
+        **[spec]** F3: a normal LWS Client discovers the User Authorization Server by reading the User CID Document (lws10-core architecture flow F3; threat-model Data Flow Description).
+
+        **[assumption]** the normal client reads the then-current User CID Document after the malicious client has tampered with it. Nothing in the document tells the client that the designated issuer was injected; the response below is what it now receives. The read itself is an ordinary client protocol step, not an attacker action.
+      '''
+    }
+    cid-context.controlled-identifier -[protocol]-> app-context.lws-client '200 OK — tampered CID Document' {
+      notes '''
+        **[spec]** shape of the response — Controlled Identifier Document example (lws10-authn-ssi-cid §Authentication Credential Validation), shown here with the injected issuer:
+        ```json
+        {
+          "@context": ["https://www.w3.org/ns/cid/v1"],
+          "id": "https://id.example/agent",
+          "authentication": [{
+            "id": "https://id.example/agent#…",
+            "type": "JsonWebKey",
+            "controller": "https://rogue.example/issuer",
+            "publicKeyJwk": { … }
+          }]
+        }
+        ```
+        **[assumption]** the normal client's discovery now points at the attacker-controlled issuer. The client is following the protocol; it is not the party that injected the issuer.
+      '''
+    }
     alt 'verification by the relying parties' {
       when 'authorization server and resource server trust the designated issuer' {
         owner-context.lws-server.authorization-server -[protocol]-> cid-context.controlled-identifier 'F5 verifies identity provider' {
@@ -72,24 +108,33 @@ views {
             ```
           '''
         }
-        rogue-issuer -[attack]-> malicious-client 'issues forged credentials' {
+        app-context.lws-client -[protocol]-> rogue-issuer 'requests credential (F4)' {
+          technology 'HTTPS'
           notes '''
-            [assumption] the attacker-controlled issuer signs credentials claiming the User, and hands them to the malicious client for use:
+            **[spec]** F4: an LWS Client obtains an authentication credential from the User Authorization Server designated by the CID Document (threat-model Data Flow Description; lws10-oauth §authentication).
+
+            **[assumption]** the normal client follows the tampered CID Document it just read: the designated issuer is now `https://rogue.example/issuer`. This is the normal client's own legitimate F4 step, misdirected by the injected designation; it is not an attacker action. The forged response that follows is the rogue issuer's.
+          '''
+        }
+        rogue-issuer -[attack]-> app-context.lws-client 'issues forged credentials' {
+          notes '''
+            [assumption] the attacker-controlled issuer signs credentials claiming the User and returns them to the normal client that followed F3/F4. The normal client treats them as a credential from the User's designated issuer:
             ```json
             {
               "iss": "https://rogue.example/issuer",
               "sub": "https://id.example/agent"
             }
             ```
+            The normal client is the unwitting recipient; the forgery is the rogue issuer's action.
           '''
         }
-        malicious-client -[threat]-> owner-context.lws-server.resource-server 'token presented as User' {
+        app-context.lws-client -[threat]-> owner-context.lws-server.resource-server 'token presented as User' {
           notes '''
-            [assumption] user impersonation follows because both verifiers trust the injected issuer.
-            The malicious client presents the credential as the impersonated User:
+            **[assumption]** the normal client presents the credential it received from the designated issuer as the User (F14-style request to a Storage Resource). User impersonation follows because both verifiers trust the injected issuer and cannot distinguish this from an honest token:
             ```http
             Authorization: Bearer eyJ0eXAiOiJ…
             ```
+            This is a harmful outcome (red solid), not an attacker step by the normal client: the normal client is the unwitting carrier, while the malicious client's tampering and the rogue issuer's forgery are the source of the attack.
           '''
         }
       }
@@ -98,7 +143,7 @@ views {
           notes '''
             [R1] access control protection on the CID Document: only trustworthy clients may modify it.
             [R2] external CID Document is not an LWS storage resource; protection then depends on the external service (out of scope here).
-            Result: the write is rejected, or is not possible through LWS.
+            Result: the malicious client's write is rejected, or is not possible through LWS. The normal client's F3 discovery is unchanged.
           '''
         }
       }

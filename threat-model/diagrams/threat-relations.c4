@@ -1,0 +1,31 @@
+// Relationship kinds used only by the threat discussion views to give the
+// arrows a meaning at a glance. They do not change the shared architecture
+// model in lws10-core/diagrams/lws10-core.c4.
+//
+//   protocol  blue solid    a step defined by the specification
+//   check     green solid   a check or mitigation (R#)
+//   attack    red dashed    attacker action or an assumed step
+//   threat    red solid     a harmful outcome
+//   open      amber dashed  an open question / missing mechanism
+specification {
+  relationship protocol {
+    color blue
+    line solid
+  }
+  relationship check {
+    color green
+    line solid
+  }
+  relationship attack {
+    color red
+    line dashed
+  }
+  relationship threat {
+    color red
+    line solid
+  }
+  relationship open {
+    color amber
+    line dashed
+  }
+}

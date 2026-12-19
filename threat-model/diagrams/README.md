@@ -82,7 +82,38 @@ Working Group assessment.
   / LWS Storage because the architecture model has no separate notification
   element yet; the views are marked with that modelling gap.
 
-## Legend used inside diagram notes
+## Reading a diagram
+
+Each arrow carries two layers:
+
+1. **On the arrow** — a short payload: method + path, the key header or
+   claim, a condensed JSON body (for example `POST /token`, `grant_type=…`,
+   `resource=…`, `Authorization: Bearer …`). The text is the message itself,
+   not just a verb, so the diagram can be read without the prose. LikeC4 wraps
+   labels to about 40 characters per line and caps them at **5 lines**, so a
+   label holds the payload *summary*; the full payload is in the step notes.
+2. **In the step notes** — the complete HTTP request/response or JSON example
+   copied from the specification, plus the `[spec]`/`[assumption]`/`[R#]`
+   anchor. Notes are shown in the **Walkthrough**: click **Start** at the top
+   of a view and step through with **Next**; the active step card shows its
+   note. (Notes are not drawn next to the arrow in the plain diagram view.)
+
+### Arrow colours (the relation kinds are declared in `threat-relations.c4`)
+
+| Arrow | Relation kind | Meaning |
+| --- | --- | --- |
+| blue, solid | `protocol` | a step defined by the specification |
+| green, solid | `check` | a check or mitigation recorded as a response (`R#`) |
+| red, solid | `threat` | a harmful outcome (the impact of the threat) |
+| red, dashed | `attack` | an attacker action or an assumed step |
+| amber, dashed | `open` | an open question / a mechanism the specification does not define |
+
+Participants that represent adversaries (`attacker`, `rogue-issuer`,
+`token-holder`, `unauthorized-agent`, `untrusted-as` in `threat-actors.c4`)
+are drawn in red. Everything blue is therefore something the specification
+itself defines; red and amber are the discussion material.
+
+### Legend used inside step notes
 
 - `[spec]` — a protocol step or requirement defined by the specification, with
   the relevant section id where practical (`lws10-core`, `lws10-oauth`).
@@ -91,9 +122,20 @@ Working Group assessment.
   specification.
 - `[open]` — a question to settle in review.
 
+Payloads marked **[assumption]** (for example the illustrative `client_id`
+and `redirect_uri` in T3, or the invented rogue issuer URI in T1) are not
+examples from the specification; examples copied from the specification name
+the section they come from. When the specification gives no payload for a
+step the label says so and the note explains why.
+
 ## Updating
 
 Edit the threat entry first (it is the ground truth), then the corresponding
 `.c4` view, then run `likec4 validate threat-model/diagrams` and
 `likec4 export json threat-model/diagrams -o /tmp/out.json` to confirm the view
 is still a `dynamic` view with `variant: sequence`.
+
+When adding an arrow, pick one of the relation kinds above; an arrow without a
+kind renders in the neutral grey default. Keep labels within five lines — the
+project's own check compares every source label with the exported label and
+flags a label that LikeC4 truncated.

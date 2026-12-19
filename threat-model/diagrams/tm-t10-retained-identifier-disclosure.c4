@@ -1,28 +1,67 @@
 // T10 — Retained Identifier Discloses Original Container
 // Ground truth: threat-model/threats/t10-retained-identifier-disclosure.js
+// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
+// red dashed = attacker action or assumption; red solid = harmful outcome;
+// amber dashed = open question / missing mechanism. Full legend in README.md.
 views {
   dynamic view tm-t10-retained-identifier-disclosure {
     title 'T10 — Retained Identifier Discloses the Original Container'
-    description 'A server that derives identifiers from the containment hierarchy and preserves the identifier of a moved resource leaves behind an identifier that discloses the original container. Opaque identifiers eliminate the disclosure (R14). Non-sequence view: the concern is what an identifier encodes, not a message exchange.'
+    description 'A server that derives identifiers from the containment hierarchy and preserves the identifier of a moved resource leaves behind an identifier that discloses the original container. Opaque identifiers eliminate the disclosure (R14). Non-sequence concern: what an identifier encodes, not a message exchange. Blue solid = protocol step, green solid = check/mitigation, red dashed = attacker action or assumption, red solid = harmful outcome. Run Start (walkthrough) to read the notes attached to each step.'
     variant sequence
-    app-context.lws-client -> owner-context.lws-server.resource-server 'move resource from source container to destination container'
-    owner-context.lws-server.resource-server -> observer 'resource is reachable under its identifier' {
+    app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'move resource from source container to destination container
+PATCH …/shoppinglist.txt.meta
+[{"op":"replace","path":"/linkset/0/up/0/href","value":"/alice/archive/"}]' {
       notes '''
-        [assumption] the resource is moved; the previous identifier is preserved or remains derivable by a reader.
-        The Privacy Considerations distinguish hierarchy-derived identifiers from opaque ones.
+        **[spec]** lws10-core §moving-resources — example (move where the server assigns a new identifier): a server that derives identifiers from the containment hierarchy advertises `"preservesIdentifier": false` and cannot preserve the identifier.
+        ```http
+        PATCH /alice/notes/shoppinglist.txt.meta HTTP/1.1
+        Host: example.com
+        Authorization: Bearer <token>
+        Content-Type: application/json-patch+json
+        If-Match: "meta-v3"
+
+        [
+          { "op": "replace", "path": "/linkset/0/up/0/href", "value": "/alice/archive/" }
+        ]
+        ```
+      '''
+    }
+    owner-context.lws-server.resource-server -[protocol]-> observer 'resource reachable under its identifier' {
+      notes '''
+        **[assumption]** the resource is moved; the previous identifier is preserved or remains derivable by a reader. The Privacy Considerations distinguish hierarchy-derived identifiers from opaque ones.
+
+        **[spec]** response in the same example:
+        ```http
+        HTTP/1.1 200 OK
+        Content-Type: application/linkset+json
+        Content-Location: /alice/archive/shoppinglist.txt.meta
+        ETag: "meta-v4"
+
+        {
+          "linkset": [{
+            "anchor": "/alice/archive/shoppinglist.txt",
+            "up": [{ "href": "/alice/archive/" }],
+            "linkset": [{ "href": "/alice/archive/shoppinglist.txt.meta",
+                          "type": "application/linkset+json" }]
+          }]
+        }
+        ```
+        The `anchor` is the new identifier `/alice/archive/shoppinglist.txt`; the old location `/alice/notes/…` is replaced (not preserved here).
       '''
     }
     alt 'R14 — identifier scheme (Eliminate by opaque identifiers)' {
       when 'hierarchy-derived identifier preserved' {
-        observer -> owner-context.lws-server.resource-server 'reads identifier carrying the original container path'
-        owner-context.lws-server.resource-server -> observer 'identifier still encodes the original container position' {
-          notes '[assumption] disclosure: the original container remains disclosed after the move.'
+        observer -[attack]-> owner-context.lws-server.resource-server 'reads identifier carrying the original container path'
+        owner-context.lws-server.resource-server -[threat]-> observer 'identifier still encodes the original container position' {
+          notes '**[assumption]** disclosure: the original container remains disclosed after the move.'
         }
       }
       when 'opaque identifier (R14)' {
-        observer -> owner-context.lws-server.resource-server 'reads an opaque identifier'
-        owner-context.lws-server.resource-server -> observer 'no container position is encoded' {
-          notes '[check] R14: servers that treat identifiers as opaque, as the specification recommends, do not make this disclosure.'
+        observer -[protocol]-> owner-context.lws-server.resource-server 'reads an opaque identifier' {
+          notes '**[spec]** lws10-core §moving-resources opaque-identifier example: the resource is identified by `https://storage.example/f8c3de3d`, its linkset by `9b1e07a4`, source and destination containers by `1d4f8a02` and `c2a71f60`. The identifier never encoded its position in the hierarchy.'
+        }
+        owner-context.lws-server.resource-server -[check]-> observer 'no container position is encoded' {
+          notes '**[check]** R14: servers that treat identifiers as opaque, as the specification recommends, do not make this disclosure.'
         }
       }
     }

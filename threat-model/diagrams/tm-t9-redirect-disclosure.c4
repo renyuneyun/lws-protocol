@@ -1,29 +1,34 @@
 // T9 — Redirect Disclosure of a Moved Resource
 // Ground truth: threat-model/threats/t9-redirect-disclosure.js
+// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
+// red dashed = attacker action or assumption; red solid = harmful outcome;
+// amber dashed = open question / missing mechanism. Full legend in README.md.
 views {
   dynamic view tm-t9-redirect-disclosure {
     title 'T9 — Redirect Disclosure of a Moved Resource'
-    description 'A 301 Moved Permanently response left at the previous identifier tells an unauthorized agent the new identifier — and, where identifiers are derived from the containment hierarchy, the destination container. R13 (apply access control to redirects / 404) is a SHOULD/MAY in the Privacy Considerations.'
+    description 'A 301 Moved Permanently response left at the previous identifier tells an unauthorized agent the new identifier — and, where identifiers are derived from the containment hierarchy, the destination container. R13 (apply access control to redirects / 404) is a SHOULD/MAY in the Privacy Considerations. Blue solid = protocol step, green solid = check/mitigation, red dashed = attacker action or assumption, red solid = harmful outcome. Run Start (walkthrough) to read the notes attached to each step.'
     variant sequence
-    unauthorized-agent -> owner-context.lws-server.resource-server 'GET old URI of a moved resource (not authorized)' {
+    unauthorized-agent -[attack]-> owner-context.lws-server.resource-server 'GET old URI of a moved resource (not authorized)' {
       technology 'HTTPS'
-      notes '[assumption] the requesting agent is not authorized to access the moved resource.'
+      notes '**[assumption]** the requesting agent is not authorized to access the moved resource.'
     }
-    owner-context.lws-server.resource-server -> unauthorized-agent '301 Moved Permanently — Location: new identifier' {
+    owner-context.lws-server.resource-server -[threat]-> unauthorized-agent 'HTTP/1.1 301 Moved Permanently
+Location: /alice/archive/shoppinglist.txt' {
       notes '''
-        [spec] lws10-core §privacy-moving-resources: a 301 response left behind at a previous identifier discloses the new identifier.
-        Where identifiers are derived from the containment hierarchy it also reveals the destination container.
+        **[spec]** lws10-core §privacy-moving-resources: a 301 response left behind at a previous identifier discloses the new identifier. Where identifiers are derived from the containment hierarchy it also reveals the destination container.
+
+        **[spec]** moving-resources example: a server that does not preserve the identifier SHOULD respond to subsequent requests on the previous identifiers with 301 and a `Location` header pointing at the new identifier. The example moved `/alice/notes/shoppinglist.txt` to `/alice/archive/shoppinglist.txt`; the 301 `Location` above is illustrative (the example gives the new anchor and the 200 representation).
       '''
     }
     alt 'R13 — access control applied to redirect responses (SHOULD/MAY)' {
       when 'server applies the same access control as to the moved resource' {
-        owner-context.lws-server.resource-server -> unauthorized-agent '404 Not Found (or denied)' {
-          notes '[check] R13: servers SHOULD apply the same access control to such responses as to the moved resource itself, and MAY respond with 404 Not Found instead.'
+        owner-context.lws-server.resource-server -[check]-> unauthorized-agent '404 Not Found (or denied)' {
+          notes '**[check]** R13: servers SHOULD apply the same access control to such responses as to the moved resource itself, and MAY respond with 404 Not Found instead.'
         }
       }
       when 'conforming server emits the 301 without access control' {
-        unauthorized-agent -> unauthorized-agent 'learns the new identifier (and destination container)' {
-          notes '[assumption] disclosure occurs because both mitigations are SHOULD/MAY, not MUST.'
+        unauthorized-agent -[threat]-> unauthorized-agent 'learns the new identifier (and destination container)' {
+          notes '**[assumption]** disclosure occurs because both mitigations are SHOULD/MAY, not MUST.'
         }
       }
     }

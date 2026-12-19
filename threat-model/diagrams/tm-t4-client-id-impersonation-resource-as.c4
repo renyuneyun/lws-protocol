@@ -1,38 +1,67 @@
 // T4 — Client ID Impersonation (to Resource Authorization Server)
 // Ground truth: threat-model/threats/t4-client-id-impersonation-resource-server.js
-// The diagram is derived from the threat text, not the other way round.
+// Arrow colours: blue solid = protocol step; green solid = check/mitigation (R#);
+// red dashed = attacker action or assumption; red solid = harmful outcome;
+// amber dashed = open question / missing mechanism. Full legend in README.md.
 views {
   dynamic view tm-t4-client-id-impersonation-resource-as {
     title 'T4 — Client ID Impersonation at the Resource Authorization Server'
-    description 'Client A claims the client_id of Client B at the token endpoint. There is no redirect in this interaction, so the redirect-based check of T3/R5 does not apply; R7 says a different mechanism is still needed.'
+    description 'Client A claims the client_id of Client B at the token endpoint. There is no redirect, so the R5 redirect check does not apply; R7 says a different mechanism is still needed. Blue solid = protocol step, green solid = check/mitigation, red dashed = attacker action or assumption, red solid = harmful outcome, amber dashed = open question. Run Start (walkthrough) to read the full payloads attached to each step.'
     variant sequence
-    app-context.lws-client -> owner-context.lws-server.authorization-server 'token exchange claiming client_id of Client B' {
+    app-context.lws-client -[attack]-> owner-context.lws-server.authorization-server 'POST /token (token exchange)
+grant_type=…token-exchange
+resource=https%3A%2F%2Fstorage.example%2Fstorage_1%2Fphotos%2Fimg.jpg
+subject_token=eyJ0…&subject_token_type=urn:ietf:params:oauth:token-type:id_token
+[assumed] client_id = Client B' {
       technology 'HTTPS'
       notes '''
-        [spec] lws10-oauth §authorization-token-exchange-request: the client presents a subject_token and the resource URI.
-        [assumption] the client_id asserted by Client A is that of Client B.
+        **[spec]** lws10-oauth §authorization-token-exchange-request (lws10-oauth §authorization-token-exchange-request). The client presents a valid subject_token (an authentication credential) and the resource URI that produced the 401.
+
+        ```http
+        POST /token HTTP/1.1
+        Host: authorization.example
+        Content-Type: application/x-www-form-urlencoded
+
+        grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
+        resource=https%3A%2F%2Fstorage.example%2Fstorage_1%2Fphotos%2Fimg.jpg
+        subject_token=eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...fiK51VwhsxJ-siBMR-YFiA
+        subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid_token
+        ```
+
+        **[assumption]** the client_id asserted by Client A is that of Client B. The example request above is from the specification; it does not show a client_id parameter (client authentication is the missing mechanism, R7).
       '''
     }
     alt 'client authentication at the token endpoint (R6 / R7)' {
       when 'R6 — proof from the User Authorization Server (Transfer)' {
-        owner-context.lws-server.authorization-server -> idp-context.identity-provider 'asks User Authorization Server to verify the client'
-        idp-context.identity-provider -> app-context.lws-client 'issues a proof of client identity'
-        app-context.lws-client -> owner-context.lws-server.authorization-server 'presents the proof with the request'
-        owner-context.lws-server.authorization-server -> idp-context.identity-provider 'verifies the proof is authentic'
-        idp-context.identity-provider -> owner-context.lws-server.authorization-server 'proof authentic'
+        owner-context.lws-server.authorization-server -[protocol]-> idp-context.identity-provider 'asks User Authorization Server to verify the client'
+        idp-context.identity-provider -[protocol]-> app-context.lws-client 'issues a proof of client identity'
+        app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'presents the proof with the request'
+        owner-context.lws-server.authorization-server -[protocol]-> idp-context.identity-provider 'verifies the proof is authentic'
+        idp-context.identity-provider -[protocol]-> owner-context.lws-server.authorization-server 'proof authentic'
       }
       when 'R7 — verification by the Resource Authorization Server (mechanism not specified)' {
-        owner-context.lws-server.authorization-server -> owner-context.lws-server.authorization-server 'must verify client identity without a redirect' {
+        owner-context.lws-server.authorization-server -[open]-> owner-context.lws-server.authorization-server 'must verify client identity without a redirect' {
           notes '''
-            [open] R7: "An appropriate different mechanism is therefore needed."
+            **[open]** R7: "An appropriate different mechanism is therefore needed."
             No mechanism is specified yet; until one is, the server has no defined check for the claimed client_id.
+            R6 is a Transfer of verification to the User Authorization Server; R7 keeps it at the Resource Authorization Server.
           '''
         }
       }
     }
-    owner-context.lws-server.authorization-server -> app-context.lws-client '200 OK — access token issued for the claimed client_id' {
+    owner-context.lws-server.authorization-server -[threat]-> app-context.lws-client '200 OK — token issued for the claimed client_id
+{"access_token":"eyJ0eXAiOiJ...","token_type":"Bearer","expires_in":300}' {
       notes '''
-        [assumption] reached when no client verification binds the request to Client A.
+        **[assumption]** reached when no client verification binds the request to Client A.
+
+        **[spec]** lws10-oauth §authorization-token-exchange-response — example success response:
+        ```json
+        {
+          "access_token": "eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...DeWt4QuZXso",
+          "token_type": "Bearer",
+          "expires_in": 300
+        }
+        ```
         The token then carries the identity of Client B, giving Client A authorization it should not have.
       '''
     }

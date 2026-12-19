@@ -6,12 +6,20 @@
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
+//
+// Causal note: the client sends one PATCH; the resource server's internal
+// authorization checks happen because it is handling that request. Both
+// checks and the 204 successful response belong to the R11-correct branch.
+// The subtree check for a container move is conditional inside that branch
+// and happens before applying the change. In the defective branch the server
+// evaluates only metadata-update permission and the result is harm.
 views {
   dynamic view tm-t7-privilege-combination-on-move {
     title 'T7 — Privilege Combination on a Resource Move'
-    description 'Moving a resource combines a delete in the source container with a create in the destination container. A server that evaluates only the authorization to update the resource metadata allows the agent to cross the two containers privileges.'
+    description 'Moving a resource combines a delete in the source container with a create in the destination container. A server that complies with R11 evaluates both authorizations before applying the change and returns 204; when moving a container it also evaluates the recursive delete authorization for the whole subtree before applying any change. A server that evaluates only the authorization to update the resource metadata accepts the move: the resource crosses the privilege boundary into or out of containers the agent is not authorized for, even though no policy was edited and the content did not change.'
     variant sequence
     app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'PATCH resource linkset' {
+      technology 'HTTPS'
       notes '''
         **[spec]** lws10-core §moving-resources: a move is expressed as an update of the containment metadata — a PATCH to the resource linkset resource, replacing the target of the `up` link. Example verbatim (opaque identifiers): resource `https://storage.example/f8c3de3d`, linkset `9b1e07a4`, source `1d4f8a02`, destination `c2a71f60`.
 
@@ -26,43 +34,48 @@ views {
           { "op": "replace", "path": "/linkset/0/up/0/href", "value": "https://storage.example/c2a71f60" }
         ]
         ```
+        This single client request triggers all the server-side evaluation below. The client's authorization may be insufficient for one of the two containers; that is what the server must check.
       '''
     }
-    alt 'R11 — both authorizations must be evaluated' {
-      when 'delete in source + create in destination both authorized' {
+    alt 'R11 — authorization evaluation and outcome of the move' {
+      when 'R11 followed — both authorizations checked before applying' {
         owner-context.lws-server.resource-server -[check]-> owner-context.lws-server.resource-server 'checks delete in source' {
-          notes '**[spec]** lws10-core §moving-resources: a server MUST NOT apply a change to an up link unless the requesting agent is authorized to perform the delete operation on the resource being moved and the create operation in the destination container. Evaluation: delete in source container `1d4f8a02`.'
+          notes '**[spec]** lws10-core §moving-resources (Authorization): "A server MUST NOT apply a change to an `up` link unless the requesting agent is authorized both to perform the delete resource operation on the resource being moved and to perform the create resource operation in the destination container." This check is performed in handling the PATCH above; it is not an autonomous request. Evaluation here: delete in source container `1d4f8a02`.'
         }
-        owner-context.lws-server.resource-server -[check]-> owner-context.lws-server.resource-server 'checks create in dest (c2a71f60)' {
-          notes 'Evaluation: create in destination container `c2a71f60`.'
+        opt 'moving a container' {
+          owner-context.lws-server.resource-server -[check]-> owner-context.lws-server.resource-server 'checks subtree delete' {
+            notes '**[spec]** lws10-core §moving-resources and Security Considerations: when a container is moved, the authorization required is the delete authorization for the whole subtree, together with create in the destination. The server MUST evaluate that authorization for the whole subtree before applying the change, and MUST NOT partially apply a move whose authorization fails for part of the subtree. This check is conditional on the PATCH moving a container; it precedes the create check and the 204 response below.'
+          }
+        }
+        owner-context.lws-server.resource-server -[check]-> owner-context.lws-server.resource-server 'checks create in destination' {
+          notes '**[spec]** the second mandatory authorization: create in destination container `c2a71f60`. It is evaluated before the change is applied. If either required check fails, the server must reject the request and must not move the resource; this branch shows the allowed case.'
         }
         owner-context.lws-server.resource-server -[protocol]-> app-context.lws-client '204 No Content — moved' {
           notes '''
-            **[spec]** the 204 response from the moving-resources example; the resource now appears in the destination container:
+            **[spec]** the 204 response from the moving-resources example, returned only after the authorization checks above pass; the resource now appears in the destination container:
             ```http
             HTTP/1.1 204 No Content
             ETag: "meta-v4"
             Link: <https://storage.example/c2a71f60>; rel="up"
             ```
+            The content and user-defined metadata are unaffected; only the resource's position and hence applicable policy change. In the container-move case the whole subtree's authorization was checked first.
           '''
         }
       }
-      when 'only metadata-update authorization is evaluated' {
+      when 'R11 not followed — only metadata-update authorization evaluated' {
         owner-context.lws-server.resource-server -[threat]-> app-context.lws-client 'accepts move on update auth only' {
           notes '''
-            **[assumption]** the server evaluates only the authorization to update the resource metadata.
+            **[assumption — defective server]** the server evaluates only the authorization to update the resource metadata and skips the required delete-in-source / create-in-destination checks above. The PATCH is accepted, so the move is applied without the combined privilege being checked. This red solid edge is a harmful outcome of the defective handling, not a new request from the client.
 
-            Impact: a resource is placed in a container the agent cannot write to, or removed from one it cannot delete from.
+            Illustrative response of the defective server:
+            ```http
+            HTTP/1.1 204 No Content
+            ```
           '''
         }
-        app-context.lws-client -[threat]-> owner-context.lws-server.resource-server 'resource crosses boundary' {
-          notes 'The resource is now in a container it cannot write to, or has been removed from one it cannot delete from.'
+        owner-context.lws-server.resource-server -[threat]-> owner-context.lws-server.resource-server 'resource crosses boundary' {
+          notes '**[assumption — harm / resulting state]** after the defective server accepted the move above, the resource has been placed in a container the agent cannot write to, or removed from one it cannot delete from. Moving a resource combined the effects of a delete in the source and a create in the destination; evaluating only metadata-update authorization let the agent exercise privileges it does not hold in those containers. This red solid self-edge is the resulting state across the privilege boundary, not an instruction or a second request by the client and not a separate message.'
         }
-      }
-    }
-    opt 'container move' {
-      owner-context.lws-server.resource-server -[check]-> owner-context.lws-server.resource-server 'checks subtree delete' {
-        notes '**[spec]** servers that support moving containers MUST evaluate the recursive delete authorization for the whole subtree before applying the change, and MUST NOT apply the change partially.'
       }
     }
   }

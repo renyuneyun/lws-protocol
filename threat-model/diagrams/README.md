@@ -48,51 +48,146 @@ different LikeC4 project, references to core elements use their full FQN, e.g.
 
 | Threat | Severity | Elements (from threat) | View id | Steps |
 | --- | --- | --- | --- | --- |
-| T1 Injected Identity Providers | High | P1, C2, C3, C4 | `tm-t1-injected-identity-providers` | 13 |
+| T1 Injected Identity Providers | High | P1, C2, C3, C4 | `tm-t1-injected-identity-providers` | 16 |
 | T2 Impersonation through Credentials | High | P3, P4, P5 | `tm-t2-impersonation-through-credentials` | 9 |
-| T3 Client ID Impersonation (User AS) | Medium | P3, P2 | `tm-t3-client-id-impersonation-user-as` | 6 |
-| T4 Client ID Impersonation (Resource AS) | Critical | P2, P3, P5 | `tm-t4-client-id-impersonation-resource-as` | 10 |
+| T3 Client ID Impersonation (User AS) | Medium | P3, P2 | `tm-t3-client-id-impersonation-user-as` | 7 |
+| T4 Client ID Impersonation (Resource AS) | Critical | P2, P3, P5 | `tm-t4-client-id-impersonation-resource-as` | 11 |
 | T5 Access Token Replay | High | P4, P5, C4, F8, F14 | `tm-t5-access-token-replay` | 6 |
 | T6 Subscription Abuse | Medium | P4, C4 | `tm-t6-subscription-abuse` | 5 |
 | T7 Privilege Combination on Move | Medium | P4, C4, F14 | `tm-t7-privilege-combination-on-move` | 7 |
-| T8 Change of Applicable Policy | Medium | P1, P3, C4, F14 | `tm-t8-change-of-applicable-policy` | 7 |
+| T8 Change of Applicable Policy | Medium | P1, P3, C4, F14 | `tm-t8-change-of-applicable-policy` | 8 |
 | T9 Redirect Disclosure | Low | P4, C4 | `tm-t9-redirect-disclosure` | 4 |
-| T10 Retained Identifier Disclosure | Low | P1, C4 | `tm-t10-retained-identifier-disclosure` | 6 |
-| T11 Untrusted Discovery Metadata | High | P3, P2, P4, P5, F3, F5 | `tm-t11-untrusted-discovery-metadata` | 14 |
-| T12 Notification Activity Tracking | Low | P3, P4, C4 | `tm-t12-notification-activity-tracking` | 5 |
+| T10 Retained Identifier Disclosure | Low | P1, C4 | `tm-t10-retained-identifier-disclosure` | 9 |
+| T11 Untrusted Discovery Metadata | High | P3, P2, P4, P5, F3, F5 | `tm-t11-untrusted-discovery-metadata` | 15 |
+| T12 Notification Activity Tracking | Low | P3, P4, C4 | `tm-t12-notification-activity-tracking` | 7 |
 
 Severity is this document's analysis (see `../index.html` Risk Summary), not a
 Working Group assessment.
 
 ### Notes on individual diagrams
 
-- **T4** and **T3** are the same impersonation mechanism at two different
-  authorization servers; they are kept as separate views because T3 can use a
-  redirect-based check and T4 has no redirect. T4's second `alt` branch records
-  that R7's verification mechanism is still unspecified.
-- **T1, T3 and T4 each show two clients.** T1 shows the Normal Client
-  (`app-context.lws-client`, P3) doing its ordinary F3 discovery alongside the
-  red `malicious-client` that writes the CID Document and presents the forged
-  token. T3 shows the legitimate `client-b` (Normal Client (Client B)) and the
-  impostor `malicious-client` (Client A). T4 shows Client B's own legitimate
-  token exchange first, then the malicious Client A's impersonation. The
-  normal client is never replaced by the malicious one. T2 is the exception:
-  its threat text names the LWS Client itself as the potentially untrusted
-  party, so the same P3 is used for both its benign and its offending steps.
-  See `sources/lws-tm-review-20261205/actor-conflation-audit.md`.
-- **T5** and **T11** follow the post-#325 OAuth wording: audience is a
-  **realm URI**, and discovery uses the `WWW-Authenticate` `realm` /
-  `resource_metadata` challenge with the two Realm Binding checks.
+Read each view together with `sources/lws-tm-review-20261205/sequence-causal-audit.md`
+(the 2026-12-19 sequencing audit): it records, per view, what was wrong with the
+earlier step order, the spec anchor, and what was changed or deliberately kept.
+
+- **T1** shows the Normal Client (`app-context.lws-client`, P3) and the red
+  `malicious-client` together. The normal client reads the tampered CID
+  Document (F3), requests a credential from the injected issuer (F4), and
+  unknowingly receives forged credentials. It then **acts on what it received**:
+  presents that credential in token exchange (F8). Only as part of handling
+  F8 does the AS read the tampered CID Document (F5), fetch the signing key
+  (F6), validate, and return an access token. The normal client then presents
+  the **access token** at the RS (F14); the RS validates it using the AS
+  `jwks_uri` keys and returns resources as the User (harm). The RS does **not**
+  read the CID Document. R1/R2 are an alternative outcome of the malicious
+  write: the LWS write is blocked and the tampered path does not start.
+- **T2** is the deliberate exception in which the offending party is P3 itself:
+  the threat text names the LWS Client as potentially untrusted, so the same
+  P3 is used for its benign and offending steps. The agent's interaction (F13)
+  triggers the client's credential and token requests; IdP and AS respond to
+  those requests; the RS responds to the client's presentation. No autonomous
+  server step.
+- **T3** shows the legitimate `client-b` and the impostor `malicious-client`.
+  R5 is triggered by Client A's request. Three alternatives: R5 holds (AS reads
+  Client CID Document, compares, responds to Client B's registered trusted
+  location); registered location itself is attacker-controlled/compromised
+  (impersonation not blocked); environment mismatches the registered CID
+  (rejected). A plain mismatch is not the same case as a compromised
+  registration.
+- **T4** shows Normal Client B's own legitimate token exchange baseline, then
+  Malicious Client A's attempt. There is no redirect, so R5 does not apply.
+  R6 is a proposed Transfer and its exchange is illustrative: in the working
+  R6 branch Client A first obtains a proof of its own verified identity, then
+  presents that proof with its request claiming to be Client B; the AS checks
+  the proof with the User AS, the proof identifies Client A, and the claim to
+  Client B is rejected (green). The red token-for-Client-B outcome belongs
+  only to the R7 branch, where no client authentication mechanism binds the
+  request to Client A (amber open check then red harm). R6's format/messages
+  are not specified by the spec; residual transfer risk is in T4's text.
+- **T5** follows the post-#325 OAuth wording: audience is a **realm URI**;
+  discovery uses `WWW-Authenticate` `realm` / `resource_metadata` and the
+  Realm Binding checks. The normal client's token exchange happens first, the
+  AS returns the access token; only then do the attacker/token-holder obtain
+  and replay it. RS acceptance (red) and rejection (green, DPoP-bound or
+  expired token) are alternatives after the replay.
+- **T6** uses `abusive-subscriber` (red) for abuse; the neutral Subscriber is
+  not in T6. The initial subscription attempt triggers alternative server
+  behaviour: absent R10 mitigations it enters the abuse loop (repeat
+  request/delivery -> notification delivery flood, harm); when R10 mitigations
+  are in force, rate limiting and endpoint verification are each drawn as
+  an optional green step inside that branch because the spec only suggests
+  them and they are independent (either, both, or neither may be present).
+- **T7** starts from one client PATCH. In the R11-followed branch the RS's
+  delete-in-source check, the optional subtree-delete check (only when moving
+  a container), the create-in-destination check, and then the 204 success all
+  belong to the handling of that single PATCH. In the defective branch the
+  server accepts the move on metadata-update authorization only (red harm),
+  and the resource crosses the privilege boundary (red state, RS self-edge).
 - **T8** is a proposed response (R12) whose mechanism the specification leaves
-  out of scope; the view shows both the surfaced and not-surfaced paths.
-- **T10** is drawn as a non-message concern even though it uses the sequence
-  renderer (it is about what an identifier encodes, not a message exchange).
-  Reviewers may prefer to discuss it from the threat text rather than the view.
+  out of scope. The PATCH that moves the resource appears only inside the
+  branches: in the surfaced branch the client first asks for destination
+  policy (amber open), receives it, surfaces the difference to the agent
+  (green), the agent decides whether to proceed (green), and only if it
+  proceeds does the PATCH + 204 follow. In the not-surfaced branch the client
+  moves the resource silently (one PATCH) and the RS returns 204 with the new
+  policy now applying (red harm).
+- **T9** is triggered by the unauthorized agent's GET of the old URI. R13
+  alternatives: applying the moved resource's access control gives 404 /
+  denied (green) or, since R13 is SHOULD/MAY, a conforming server answers 301
+  without access control (red harm) and the agent learns the new identifier
+  or container (red outcome). The 301 is no longer drawn before the
+  mitigation branch.
+- **T10** is a non-message concern rendered with the sequence renderer: it is
+  about what an identifier encodes, not a handshake. The moving client's PATCH
+  is the trigger. In the branch where the server derives identifiers from the
+  hierarchy AND preserves them, the old identifier stays valid after the move
+  and a reader who reads it obtains an identifier encoding the original
+  container (harm). In the opaque-identifier branch (R14) the identifier
+  never encodes a hierarchy position and the reader learns no original
+  container (green). There is no unconditional server "push" to the reader
+  and no double read. The spec's hierarchy-derived example with
+  `"preservesIdentifier": false` is the non-preserving case, not the harmful
+  preserved-identifier branch; see the step notes.
+- **T11** shows the client's initial GET to `malicious-rs`, its 401 hostile
+  challenge/metadata, and then alternative branches: R15 checks hold
+  (pre-request metadata URL/resource validation, token exchange where the AS
+  maps the requested resource URI to its realm URI and `aud`, post-response
+  `aud` verification, then the GET with token to the contacted hostile RS —
+  passing the binding checks does not make that RS trustworthy); R15 fails
+  (client does not request or present a token); untrusted-AS path (client
+  follows attacker-chosen metadata to an AS it does not trust and discloses
+  its credential); or the relayed-realm path where R15 realm binding is not
+  enforced (client requests a token for the relayed realm, receives a token
+  with that `aud`, presents it to the hostile RS, which can then replay it).
+  R16 is an optional amber self-exposure for server-side retrieval (SSRF).
+  Ordinary discovery GETs are omitted for readability; the step notes say so.
+- **T12** uses the neutral authorised `subscriber`; the abuser is in T6. After
+  the one subscription request, the notification outcomes for a resource
+  change are alternatives: unauthorized subscriber -> withholds notification
+  (green, R17); authorized with actor omitted by default (R17 SHOULD) ->
+  notification without actor (green) and the subscriber learns the timing /
+  usage pattern (red harm); authorized with actor included (MAY be
+  configurable) -> notification includes actor (blue protocol delivery),
+  timing/usage-pattern harm and who-made-the-change harm (red). There is no
+  unconditional delivery before authorization and no double delivery.
 - **T6** and **T12** treat notifications as a capability of the Resource Server
   / LWS Storage because the architecture model has no separate notification
   element yet; the views are marked with that modelling gap.
 
+### Causality and branches
+
+Time flows top to bottom within a branch. A response happens because of the
+request or event drawn before it; a server's internal validation is drawn as
+a self-step only after the client action that triggers it. `alt ... when`
+branches are **mutually exclusive alternatives**, not a sequence in which all
+events happen: the first branch is not a prerequisite for the next. `opt`
+steps are conditional. This is enforced by reading, not by LikeC4 (the
+renderer only preserves source order); the audit checklist is in
+`sources/lws-tm-review-20261205/sequence-causal-audit.md`.
+
 ## Reading a diagram
+
+### Arrow labels and step notes
 
 Each arrow carries two layers:
 
@@ -163,3 +258,5 @@ single-line action (about 32 characters) and put the payload and its sourcing
 in that step's `notes`. To verify: `likec4 export json threat-model/diagrams -o /tmp/out.json`
 and check every edge has a one-line `label` within 32 characters and that its
 `notes` (md or txt) carries the payload.
+
+The sequencing/causality audit is a second manual check alongside the label/kinds checks. For every changed view confirm that messages follow a request that could cause them, that alternative branches do not leak unconditional outcomes, and that role colours still satisfy the actor rule above. The ground truth remains the threat text: where a view illustrates an assumption (for example T1's generic "issuer" using the OpenID Connect CID Document shape, or T4's unspecified R6 proof exchange), the step notes mark it `[spec]` vs `[assumption]`/`[open]` and the audit record explains it.

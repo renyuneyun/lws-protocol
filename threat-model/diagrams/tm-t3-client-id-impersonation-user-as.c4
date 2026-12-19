@@ -10,10 +10,15 @@
 // Participant note: the impostor is `malicious-client` (Client A, analysis-only),
 // not the ordinary LWS Client (P3). `client-b` is the legitimate client whose
 // identity is claimed; the R5 response goes to its registered location.
+//
+// Causal note: the R5 outcomes are alternatives after Client A's request.
+// A mismatch in a trustworthy environment is not the same as a compromised
+// registered location: mismatch is rejected (green branch), whereas only a
+// compromised/attacker-controlled registered location defeats R5 (red branch).
 views {
   dynamic view tm-t3-client-id-impersonation-user-as {
     title 'T3 — Client ID Impersonation at the User Authorization Server'
-    description 'Client A claims to be Client B during authentication at the User Authorization Server. R5 checks the client environment (e.g. redirect URL) against the Client CID Document.'
+    description 'Client A claims to be Client B during authentication at the User Authorization Server. R5 checks the client environment (e.g. redirect URL) against the Client CID Document and sends any response only to a trusted registered location. A mismatched environment is rejected; if the registered location itself is attacker-controlled or compromised, impersonation is not blocked.'
     variant sequence
     malicious-client -[attack]-> idp-context.identity-provider 'authenticates as Client B' {
       technology 'HTTPS'
@@ -28,9 +33,9 @@ views {
       '''
     }
     alt 'R5 — CID and environment verification by the User Authorization Server' {
-      when 'registered environment matches (trusted)' {
+      when 'R5 holds — environment matches a trusted registration' {
         idp-context.identity-provider -[protocol]-> cid-context.controlled-identifier 'reads Client CID Document' {
-          notes '**[spec]** F5/R5: the User Authorization Server reads the Client CID Document to check the client environment (e.g. redirect URL).'
+          notes '**[spec]** F5/R5: triggered by the authentication request above, the User Authorization Server reads the Client CID Document to check the client environment (e.g. redirect URL).'
         }
         cid-context.controlled-identifier -[protocol]-> idp-context.identity-provider 'returns registered environment' {
           notes '''
@@ -41,19 +46,24 @@ views {
           '''
         }
         idp-context.identity-provider -[check]-> idp-context.identity-provider 'compares environment to CID' {
-          notes '**[check]** R5: the response is sent only to a location trusted by the claimed Client CID Document.'
+          notes '**[check]** R5: the response is sent only to a location trusted by the claimed Client CID Document. In this branch the requested environment matches the CID and is trusted. A non-matching environment is rejected in the last branch below.'
         }
         idp-context.identity-provider -[protocol]-> client-b 'responds to registered location' {
-          notes '**[check]** R5: the response is delivered to the registered location that is trusted by the claimed Client CID Document.'
+          notes '**[check] R5:** the response to the request that claimed Client B is delivered to Client B\'s registered location (`client-b`), the location trusted by the claimed Client CID Document. It is not delivered to a location chosen by Client A. Client B is the legitimate endpoint receiving the protocol response; Client A does not receive it in this branch.'
         }
       }
-      when 'registered location compromised or mismatch' {
+      when 'registered location is attacker-controlled or compromised' {
         idp-context.identity-provider -[threat]-> malicious-client 'impersonation not blocked' {
           notes '''
-            **[open]** R5 notes impersonation is blocked only "as long as those specified locations are not compromised".
+            **[open] R5** notes impersonation is blocked only "as long as those specified locations are not compromised".
 
-            If a registered location is attacker-controlled, the check passes and Client A still gains Client B's authorization.
+            If the registered location itself is attacker-controlled or compromised, the environment check can pass and the response is delivered to a location the attacker can read. Client A then still gains Client B's authorization. This is the compromised-registration case, not a simple mismatch; the mismatch case is rejected in the next branch.
           '''
+        }
+      }
+      when 'environment does not match the registered CID' {
+        idp-context.identity-provider -[check]-> malicious-client 'rejects mismatched environment' {
+          notes '**[check] R5:** the response is sent only to a location trusted by the claimed Client CID Document. If the environment offered in the request does not match the CID (or is not a registered, trusted location), the server does not treat it as a valid response destination and rejects the request. The exact error response is illustrative; R5 states the trust condition on the response location. Because the registered locations are intact here, impersonation is blocked.'
         }
       }
     }

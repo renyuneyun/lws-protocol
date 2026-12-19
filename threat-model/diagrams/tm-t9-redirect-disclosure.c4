@@ -6,37 +6,50 @@
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
+//
+// Causal note (rewritten): the 301 is no longer unconditional before the
+// R13 alternatives. The only client event is the unauthorized GET of the old
+// URI; the server then either applies the same access control as the moved
+// resource (404/denied, green) or, in the disclosure branch, answers with a
+// 301 and the reader learns the new identifier (and destination container
+// where identifiers encode the hierarchy).
 views {
   dynamic view tm-t9-redirect-disclosure {
     title 'T9 — Redirect Disclosure of a Moved Resource'
-    description 'A 301 Moved Permanently response left at the previous identifier tells an unauthorized agent the new identifier — and, where identifiers are derived from the containment hierarchy, the destination container. R13 (apply access control to redirects / 404) is a SHOULD/MAY in the Privacy Considerations.'
+    description 'An unauthorized agent requests the old URI of a moved resource. R13 suggests servers SHOULD apply the same access control to redirect responses as to the moved resource and MAY return 404 Not Found: in that branch the request is denied / answered with 404 and no redirect discloses anything. Because those are SHOULD/MAY, a conforming server may emit an unauthenticated 301 when the resource is no longer at that identifier; the agent then learns the new identifier, and where identifiers are derived from the containment hierarchy, also the destination container.'
     variant sequence
     unauthorized-agent -[attack]-> owner-context.lws-server.resource-server 'GET old URI (unauthorized)' {
       technology 'HTTPS'
-      notes '**[assumption]** the requesting agent is not authorized to access the moved resource. It requests the old URI of the moved resource.'
-    }
-    owner-context.lws-server.resource-server -[threat]-> unauthorized-agent '301 redirects to new URI' {
       notes '''
-        **[spec]** lws10-core §privacy-moving-resources: a 301 response left behind at a previous identifier discloses the new identifier. Where identifiers are derived from the containment hierarchy it also reveals the destination container.
-
-        **[spec]** moving-resources example: a server that does not preserve the identifier SHOULD respond to subsequent requests on the previous identifiers with 301 and a `Location` header pointing at the new identifier. The example moved `/alice/notes/shoppinglist.txt` to `/alice/archive/shoppinglist.txt`.
-
-        Illustrative response (the example gives the new anchor and the 200 representation; the 301 `Location` below is illustrative):
+        **[assumption]** the moving server no longer preserves the resource at the old identifier (moving-resources: a server that does not preserve the identifier of a moved resource SHOULD respond to subsequent requests on the previous identifiers with 301 and a `Location` pointing at the new identifier). The requesting agent is not authorized to access the moved resource.
         ```http
-        HTTP/1.1 301 Moved Permanently
-        Location: /alice/archive/shoppinglist.txt
+        GET /alice/notes/shoppinglist.txt HTTP/1.1
+        Host: storage.example
         ```
+        This single request triggers the server\'s alternative handling below. The old URI is requested without credentials entitling the agent to the moved resource.
       '''
     }
-    alt 'R13 — access control applied to redirect responses (SHOULD/MAY)' {
-      when 'server applies the same access control as to the moved resource' {
+    alt 'R13 — server handling of the old-URI request (SHOULD/MAY)' {
+      when 'server applies the same access control as to the moved resource (R13)' {
         owner-context.lws-server.resource-server -[check]-> unauthorized-agent '404 Not Found (or denied)' {
-          notes '**[check]** R13: servers SHOULD apply the same access control to such responses as to the moved resource itself, and MAY respond with 404 Not Found instead.'
+          notes '**[check] R13** (lws10-core §privacy-moving-resources): servers SHOULD apply the same access control to such redirect responses as to the moved resource itself, and MAY respond with 404 Not Found instead. In this branch the server checks the requesting agent\'s authorization before answering and denies a caller not authorized for the moved resource, for example with 404 Not Found. No `Location` / new identifier is disclosed, so no disclosure step follows.'
         }
       }
       when 'conforming server emits the 301 without access control' {
+        owner-context.lws-server.resource-server -[threat]-> unauthorized-agent '301 redirects to new URI' {
+          notes '''
+            **[spec]** lws10-core §privacy-moving-resources: a 301 Moved Permanently response left behind at a previous identifier discloses the new identifier of a resource to agents that may not be authorized to access it. Where identifiers are derived from the containment hierarchy it also reveals the new position in that hierarchy, and hence the container the resource was moved into; where identifiers are opaque, only the new identifier is disclosed.
+
+            **[spec]** moving-resources: a server that does not preserve the identifier SHOULD respond to subsequent requests on the previous identifiers with 301 and a `Location` header pointing at the new identifier. The example moved `/alice/notes/shoppinglist.txt` to the new identifier `/alice/archive/shoppinglist.txt` (hierarchy-derived, not preserved). The 200 response in that example gives the new anchor; the 301 shape below is illustrative:
+            ```http
+            HTTP/1.1 301 Moved Permanently
+            Location: /alice/archive/shoppinglist.txt
+            ```
+            **[assumption — harm]** the server emits the redirect without applying resource access control, which is permitted because R13 is only SHOULD/MAY. This red solid edge is the server\'s response to the unauthorized GET above, not a separate unsolicited message. The agent learns the new identifier from this Location.
+          '''
+        }
         unauthorized-agent -[threat]-> unauthorized-agent 'learns new identifier/container' {
-          notes '**[assumption]** disclosure occurs because both mitigations are SHOULD/MAY, not MUST. The agent learns the new identifier and the destination container.'
+          notes '**[assumption — impact]** disclosure follows from the 301 response above. The requesting agent now knows the new identifier, even though it is not authorized to access the moved resource. If the identifier is derived from the containment hierarchy, the new path also reveals the destination container. With opaque identifiers only the new identifier is disclosed (no container position is encoded). Both mitigations in R13 are SHOULD/MAY rather than MUST; this branch is a permitted conforming-server outcome.'
         }
       }
     }

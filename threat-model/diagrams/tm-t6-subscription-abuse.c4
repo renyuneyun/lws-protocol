@@ -11,12 +11,19 @@
 // not the neutral Subscriber of T12. The threat text does not require an
 // authenticated subscriber: "a subscriber, or an attacker who can reach a
 // notification endpoint". The legitimate Subscriber is not used in this view.
+//
+// Causal note: the repeated request is the event that triggers server
+// handling; the no-mitigation delivery loop and the R10 mitigation branches
+// are alternative server behaviours after a subscription attempt. R10
+// mitigations are suggested, not required; the two suggested mitigations are
+// independent and may coexist (shown as optional steps inside the mitigation
+// branch), not a fix that happens after the harm.
 views {
   dynamic view tm-t6-subscription-abuse {
     title 'T6 — Subscription Abuse and Notification Flooding'
-    description 'A subscriber or an attacker that can reach a notification endpoint creates subscriptions or drives delivery without rate limiting or endpoint verification. R10 (rate limiting and endpoint verification) is suggested, not required. The model has no notification-specific element; the capability is treated as part of the LWS Storage served by the Resource Server.'
+    description 'A subscriber or an attacker that can reach a notification endpoint drives subscription requests / notification delivery repeatedly. Without rate limiting or endpoint verification the server keeps accepting requests and delivering notifications, exhausting the service (abuse loop). R10 (rate limiting and endpoint verification) is only suggested; the other branch shows the alternative handling when the mitigations are in force, with each suggested mitigation as an optional step because they are independent and may coexist. The model has no notification-specific element; the capability is treated as part of the LWS Storage served by the Resource Server.'
     variant sequence
-    abusive-subscriber -[attack]-> owner-context.lws-server.resource-server 'creates repeated subscriptions' {
+    abusive-subscriber -[attack]-> owner-context.lws-server.resource-server 'sends subscription requests' {
       notes '''
         **[spec]** lws10-core §subscription-request — subscription request shape:
         ```http
@@ -34,49 +41,53 @@ views {
           "inbox": "https://receiver.example/hooks/lws"
         }
         ```
-        **[assumption]** this step is sent repeatedly without rate limiting.
+        **[assumption — abuse input]** the subscriber (or an attacker able to reach the notification endpoint) sends this request in bulk / repeatedly, and keeps driving deliveries. The first request shown here is the trigger; the no-mitigation repetition continues inside the loop below only in the branch where R10 is absent. R10's rate limiting and endpoint verification are only suggested by the Security Considerations.
       '''
     }
-    loop 'without rate limiting or endpoint verification' {
-      abusive-subscriber -[attack]-> owner-context.lws-server.resource-server 'repeats request / delivery' {
-        notes '**[assumption]** the subscription request or the delivery is repeated without rate limiting or endpoint verification.'
-      }
-      owner-context.lws-server.resource-server -[threat]-> abusive-subscriber 'notification delivery' {
-        notes '''
-          **[spec]** notification envelope shape from lws10-core §notification-data-model example (Delete):
-          ```json
-          {
-            "@context": [
-              "https://www.w3.org/ns/lws/v1",
-              "https://www.w3.org/ns/activitystreams"
-            ],
-            "type": "Notification",
-            "storage": "https://storage.example/",
-            "activity": {
-              "id": "ec4dcc48-6581-4232-81c9-584525a98693",
-              "type": ["Delete"],
-              "object": {
-                "id": "https://storage.example/alice/notes/shopping.txt",
-                "type": ["DataResource"]
-              },
-              "origin": "https://storage.example/alice/notes/",
-              "published": "2026-03-26T10:30:00Z"
-            }
+    alt 'R10 — presence or absence of suggested mitigations, as alternative server behaviour' {
+      when 'no rate limiting or endpoint verification' {
+        loop 'without rate limiting or endpoint verification' {
+          abusive-subscriber -[attack]-> owner-context.lws-server.resource-server 'repeats request / delivery' {
+            notes '**[assumption]** the subscription attempt or the resulting delivery is repeated without rate limiting or endpoint verification. There is no accepted rate bound in this branch.'
           }
-          ```
-          **[assumption]** no rate limit is in force and the endpoint is not verified. Impact: notification service abuse and resource exhaustion.
-        '''
-      }
-    }
-    alt 'R10 — mitigations suggested in the Security Considerations' {
-      when 'rate limiting in force' {
-        owner-context.lws-server.resource-server -[check]-> abusive-subscriber 'throttles delivery' {
-          notes '**[check] R10** rate limiting bounds the volume of subscriptions and notification delivery; the Security Considerations suggest it.'
+          owner-context.lws-server.resource-server -[threat]-> abusive-subscriber 'notification delivery' {
+            notes '''
+              **[spec]** notification envelope shape from lws10-core §notification-data-model example (Delete):
+              ```json
+              {
+                "@context": [
+                  "https://www.w3.org/ns/lws/v1",
+                  "https://www.w3.org/ns/activitystreams"
+                ],
+                "type": "Notification",
+                "storage": "https://storage.example/",
+                "activity": {
+                  "id": "ec4dcc48-6581-4232-81c9-584525a98693",
+                  "type": ["Delete"],
+                  "object": {
+                    "id": "https://storage.example/alice/notes/shopping.txt",
+                    "type": ["DataResource"]
+                  },
+                  "origin": "https://storage.example/alice/notes/",
+                  "published": "2026-03-26T10:30:00Z"
+                }
+              }
+              ```
+              **[assumption — harm]** each request can drive notification delivery with no rate limit and no endpoint verification in force. Impact: notification service abuse and resource exhaustion (an amplification/flooding loop). This red solid edge is the harm caused by the repeated loop, not an additional attacker request.
+            '''
+          }
         }
       }
-      when 'endpoint verification in force' {
-        owner-context.lws-server.resource-server -[check]-> abusive-subscriber 'delivers to verified endpoint' {
-          notes '**[check] R10** endpoint verification is suggested to prevent abuse of the subscription mechanism.'
+      when 'R10 mitigations in force' {
+        opt 'rate limiting in force' {
+          owner-context.lws-server.resource-server -[check]-> abusive-subscriber 'throttles delivery' {
+            notes '**[check] R10** rate limiting bounds the volume of subscriptions and notification delivery; the Security Considerations suggest it, not require it. The server throttles the repeated requests/deliveries, so the flooding loop above does not proceed unchecked in this branch. Rate limiting and endpoint verification are independent: either, both, or neither may be in force.'
+          }
+        }
+        opt 'endpoint verification in force' {
+          owner-context.lws-server.resource-server -[check]-> abusive-subscriber 'delivers to verified endpoint' {
+            notes '**[check] R10** endpoint verification is suggested to prevent abuse of the subscription mechanism. Delivery is restricted to an endpoint verified as the subscriber\'s, instead of delivering to any endpoint named in a request (the `inbox` in the example above). This mitigates the abuse path; it does not by itself limit volume from a legitimately verified endpoint (see T6 threat text remaining risk). Endpoint verification may coexist with rate limiting.'
+          }
         }
       }
     }

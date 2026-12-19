@@ -1,8 +1,8 @@
 // T11 — Untrusted Discovery Metadata
 // Ground truth: threat-model/threats/t11-untrusted-discovery-metadata.js
 // Arrow labels are short actions for scanning; the payload shown on each
-// message and the [spec]/[assumption]/[R#] sources are in the step notes
-// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// message and the sources (spec, assumption, response code) are in the step
+// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
@@ -33,11 +33,14 @@ views {
     variant sequence
     app-context.lws-client -[protocol]-> malicious-rs 'GET protected resource' {
       technology 'HTTPS'
-      notes '**[spec]** lws10-oauth §authorization-server-discovery: a client can learn the location of an authorization server by making an unauthorized HTTP request to a protected resource. This request is `GET /storage_1/photos/img.jpg` (no token yet), shape from the discovery example. **[assumption]** the resource server the client happens to contact is `malicious-rs`: hostile or relaying a challenge for another realm.'
+      notes '''
+        **[spec]** lws10-oauth §authorization-server-discovery: a client can learn the location of an authorization server by making an unauthorized HTTP request to a protected resource. This request is `GET /storage_1/photos/img.jpg` (no token yet), shape from the discovery example.
+        **[assumption]** The resource server the client happens to contact is `malicious-rs`: hostile or relaying a challenge for another realm.
+      '''
     }
     malicious-rs -[attack]-> app-context.lws-client '401 — hostile challenge/metadata' {
       notes '''
-        **[assumption — attacker response]** the 401 is supplied by the malicious resource server in response to the GET above. It chooses the challenge values (`realm`, `resource_metadata`), and can supply metadata pointing at an authorization server the client does not trust or relaying the realm of another resource server. The red dashed edge is the hostile server\'s action.
+        **[assumption]** The 401 is supplied by the malicious resource server in response to the GET above. It chooses the challenge values (`realm`, `resource_metadata`), and can supply metadata pointing at an authorization server the client does not trust or relaying the realm of another resource server. The red dashed edge is the hostile server\'s action.
 
         **[spec]** message shape from the lws10-oauth §authorization-server-discovery example (values illustrative of what a conforming-looking hostile challenge could contain):
         ```http
@@ -52,7 +55,7 @@ views {
     alt 'outcome after the hostile 401 — R15 checks or residual attack paths' {
       when 'R15 checks hold — resource-bound metadata and realm-bound audience' {
         app-context.lws-client -[check]-> app-context.lws-client 'validates metadata URL/resource' {
-          notes '**[check] R15 (pre-request check)** lws10-oauth §authorization-discovery-validation: before requesting an access token the client MUST confirm (1) the `resource_metadata` URL has the same scheme and authority as the requested URI, and (2) the `resource` value of the protected resource metadata document is identical to the requested URI. If any check fails the client MUST NOT use the discovered values to request an access token. The metadata `resource` is expected to name the requested URI, e.g. `https://storage.example/storage_1/photos/img.jpg`, and `authorization_servers` e.g. `https://authorization.example` (lws10-oauth Protected Resource Metadata example). The client makes this check itself; it is not a message to the hostile server. For readability the diagram omits the ordinary discovery GETs (resource_metadata, authorization server metadata); this self-check represents comparing the values the client retrieved.'
+          notes '**[check] R15:** Before requesting an access token, the client MUST confirm (lws10-oauth §authorization-discovery-validation) (1) the `resource_metadata` URL has the same scheme and authority as the requested URI, and (2) the `resource` value of the protected resource metadata document is identical to the requested URI. If any check fails the client MUST NOT use the discovered values to request an access token. The metadata `resource` is expected to name the requested URI, e.g. `https://storage.example/storage_1/photos/img.jpg`, and `authorization_servers` e.g. `https://authorization.example` (lws10-oauth Protected Resource Metadata example). The client makes this check itself; it is not a message to the hostile server. For readability the diagram omits the ordinary discovery GETs (resource_metadata, authorization server metadata); this self-check represents comparing the values the client retrieved.'
         }
         app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'requests token for resource' {
           notes '''
@@ -82,7 +85,7 @@ views {
           '''
         }
         app-context.lws-client -[check]-> app-context.lws-client 'verifies audience' {
-          notes '**[check] R15 (post-response check)** lws10-oauth §authorization-discovery-validation: after receiving an access token, the client MUST verify that its `aud` includes the realm URI supplied in the 401 response; if not, it MUST NOT present the token. The access token above has audience for the realm `https://storage.example/storage_1`. Together with the AS-side realm mapping requirement (the AS rejects resources outside its realm), the checks bind discovery and audience to the caller\'s realm. They do not make the hostile resource server trustworthy.'
+          notes '**[check] R15:** After receiving an access token, the client MUST verify (lws10-oauth §authorization-discovery-validation) that its `aud` includes the realm URI supplied in the 401 response; if not, it MUST NOT present the token. The access token above has audience for the realm `https://storage.example/storage_1`. Together with the AS-side realm mapping requirement (the AS rejects resources outside its realm), the checks bind discovery and audience to the caller\'s realm. They do not make the hostile resource server trustworthy.'
         }
         app-context.lws-client -[protocol]-> malicious-rs 'GET resource with token' {
           technology 'HTTPS'
@@ -92,35 +95,35 @@ views {
             GET /storage_1/photos/img.jpg HTTP/1.1
             Authorization: Bearer eyJ0eXAiOiJ…
             ```
-            **[assumption]** even though R15\'s binding checks pass because the metadata describes the contacted server and the audience matches, the contacted server is still the hostile `malicious-rs`. The client now presents its AS-issued token for this realm to it. This is the ordinary resource request continuing; passing the binding checks is not a trust verdict on the resource server. Unlike the relayed-realm branch below, the token here is for the resource the client actually requested from this server; the checks are what stop a token being forced for a different realm and then replayed there.
+            **[assumption]** Even though R15\'s binding checks pass because the metadata describes the contacted server and the audience matches, the contacted server is still the hostile `malicious-rs`. The client now presents its AS-issued token for this realm to it. This is the ordinary resource request continuing; passing the binding checks is not a trust verdict on the resource server. Unlike the relayed-realm branch below, the token here is for the resource the client actually requested from this server; the checks are what stop a token being forced for a different realm and then replayed there.
           '''
         }
       }
       when 'R15 fails — client does not request or present token' {
         app-context.lws-client -[check]-> app-context.lws-client 'does not request/present token' {
-          notes '**[check] R15** before a token request the client must confirm that the resource_metadata URL has the same scheme and authority as the requested URI and that the resource value is identical to the requested URI; after receiving a token it must confirm the realm in aud. If a check fails it MUST NOT use the discovered values to request an access token / MUST NOT present the token to the resource server. Neither check alone is sufficient; the server-side resource-to-realm mapping is also required. In this branch the client stops; no token is requested or presented.'
+          notes '**[check] R15:** Before a token request the client must confirm that the resource_metadata URL has the same scheme and authority as the requested URI and that the resource value is identical to the requested URI; after receiving a token it must confirm the realm in aud. If a check fails it MUST NOT use the discovered values to request an access token / MUST NOT present the token to the resource server. Neither check alone is sufficient; the server-side resource-to-realm mapping is also required. In this branch the client stops; no token is requested or presented.'
         }
       }
       when 'untrusted AS — client follows metadata and discloses credential' {
         app-context.lws-client -[protocol]-> untrusted-as 'follows metadata to untrusted AS' {
-          notes '**[assumption — misplaced trust]** the client retrieves resource_metadata / issuer identifiers chosen by the hostile resource server and follows the authorization server it discovers, even though it has no trust relationship with that AS or its own trust policy excludes it. This is an ordinary client step (blue), not an attacker action; the attacker supplied the hostile challenge/metadata above.'
+          notes '**[assumption]** The client retrieves resource_metadata / issuer identifiers chosen by the hostile resource server and follows the authorization server it discovers, even though it has no trust relationship with that AS or its own trust policy excludes it. This is an ordinary client step (blue), not an attacker action; the attacker supplied the hostile challenge/metadata above.'
         }
         app-context.lws-client -[threat]-> untrusted-as 'discloses user credential' {
-          notes '**[assumption — harm]** following the discovered authorization server, the client presents its authentication credential (or an authentication request containing it) to the untrusted AS. lws10-oauth §security-resource-discovery "Untrusted Metadata": a malicious resource server can direct a client to an authorization server the client does not trust, and a client that presents an authentication credential to that authorization server discloses the credential. R15\'s URL/resource checks only require the metadata to describe the requested resource on the contacted server; they do not by themselves prevent this. Clients reduce the risk by applying their own policy about which authorization servers to trust; T11\'s threat text notes the impact is also reduced when the credential\'s audience is limited to the AS it is sent to. This red solid edge is the resulting disclosure to the untrusted AS, not an extra client request.'
+          notes '**[assumption]** Following the discovered authorization server, the client presents its authentication credential (or an authentication request containing it) to the untrusted AS. lws10-oauth §security-resource-discovery "Untrusted Metadata": a malicious resource server can direct a client to an authorization server the client does not trust, and a client that presents an authentication credential to that authorization server discloses the credential. R15\'s URL/resource checks only require the metadata to describe the requested resource on the contacted server; they do not by themselves prevent this. Clients reduce the risk by applying their own policy about which authorization servers to trust; T11\'s threat text notes the impact is also reduced when the credential\'s audience is limited to the AS it is sent to. This red solid edge is the resulting disclosure to the untrusted AS, not an extra client request.'
         }
       }
       when 'relayed realm — R15 not enforced' {
         app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'requests token for relayed realm' {
-          notes '**[assumption — attack path where R15 realm binding is not enforced]** the hostile resource server relays a challenge / realm of another resource server. This branch illustrates T11\'s original attack: the hostile server hopes the client will obtain a token for that relayed realm and present it to the hostile server. It is drawn only under the condition that the R15 realm-binding protections are absent or not enforced; the first alt branch above shows the R15-compliant path that prevents this. The client asks an authorization server for a token for the relayed realm.'
+          notes '**[assumption]** The hostile resource server relays a challenge / realm of another resource server. This branch illustrates T11\'s original attack: the hostile server hopes the client will obtain a token for that relayed realm and present it to the hostile server. It is drawn only under the condition that the R15 realm-binding protections are absent or not enforced; the first alt branch above shows the R15-compliant path that prevents this. The client asks an authorization server for a token for the relayed realm.'
         }
         owner-context.lws-server.authorization-server -[protocol]-> app-context.lws-client 'token with aud = relayed realm' {
           notes '**[spec]** lws10-oauth §authorization-token-exchange-request: the supplied `resource` value MUST be the URI that produced the 401 response; the AS determines its realm URI and uses it to populate `aud` (or rejects a resource outside the realms it issues for). The example access token (lws10-oauth §authorization-example-access-token) has a single realm URI in `aud` (`https://storage.example/storage_1`). This branch shows the case in which the AS issues a token for the realm relayed in the challenge (a correctly aud-bound token for the attacker-chosen realm).'
         }
         app-context.lws-client -[threat]-> malicious-rs 'presents token to hostile server' {
-          notes '**[assumption — harm]** the client presents the token obtained for the relayed realm to the resource server that requested it (`malicious-rs`). lws10-oauth §security-resource-discovery "Realm Binding": a malicious server can supply the realm of a different resource server, or relay a challenge from one, hoping that the client will obtain an access token for that realm and present it to the malicious server, which can then replay it. The token is valid for that realm and is now in the hostile server\'s hands. The red solid edge is the harmful presentation outcome, not an instruction to the client or a further client request. R15\'s two checks together (requesting the URI that produced the challenge so the AS applies its realm mapping, and verifying `aud` includes the challenge realm) are what prevent the client from being steered to a token for a different realm and then presenting it to the hostile server; this branch illustrates the relay attack only when that realm binding is not enforced, so it should not be read as the R15-compliant outcome above.'
+          notes '**[assumption]** The client presents the token obtained for the relayed realm to the resource server that requested it (`malicious-rs`). lws10-oauth §security-resource-discovery "Realm Binding": a malicious server can supply the realm of a different resource server, or relay a challenge from one, hoping that the client will obtain an access token for that realm and present it to the malicious server, which can then replay it. The token is valid for that realm and is now in the hostile server\'s hands. The red solid edge is the harmful presentation outcome, not an instruction to the client or a further client request. R15\'s two checks together (requesting the URI that produced the challenge so the AS applies its realm mapping, and verifying `aud` includes the challenge realm) are what prevent the client from being steered to a token for a different realm and then presenting it to the hostile server; this branch illustrates the relay attack only when that realm binding is not enforced, so it should not be read as the R15-compliant outcome above.'
         }
         malicious-rs -[threat]-> malicious-rs 'can replay token within realm' {
-          notes '**[assumption — harm]** now holding the client\'s valid access token for the attacker-chosen realm, the hostile server can replay it to a resource server in that realm. lws10-oauth §security-resource-discovery "Realm Binding": the malicious server can then replay the token; §security-token-security "Sender-Constrained Tokens": a bearer token can be used by any party that obtains it, and because the audience is a realm, a stolen token is usable for every resource within that realm the agent is authorized to access. This red solid self-edge is the resulting replay capability, not another network request drawn here.'
+          notes '**[assumption]** Now holding the client\'s valid access token for the attacker-chosen realm, the hostile server can replay it to a resource server in that realm. lws10-oauth §security-resource-discovery "Realm Binding": the malicious server can then replay the token; §security-token-security "Sender-Constrained Tokens": a bearer token can be used by any party that obtains it, and because the audience is a realm, a stolen token is usable for every resource within that realm the agent is authorized to access. This red solid self-edge is the resulting replay capability, not another network request drawn here.'
         }
       }
     }
@@ -128,7 +131,7 @@ views {
       app-context.lws-client -[open]-> app-context.lws-client 'fetches issuer-chosen metadata' {
         notes '''
           **[spec]** lws10-oauth §security-resource-discovery (Server-Side Request Forgery): the `resource_metadata` URL in a challenge and the issuer identifiers in a protected resource metadata document are chosen by the resource server, and a client retrieves the documents they identify. Clients that do this on behalf of other parties, such as a server-side application, are exposed to server-side request forgery (RFC 9728 §7.7). This is the client acting on attacker-chosen discovery locations; it is drawn as an amber open self-exposure because the precautions are examples, not requirements.
-          **[check] R16** precautions named: restrict retrieval to the `https` scheme; block requests to internal IP address ranges. They are examples, not requirements, so a conforming client-hosted application can still be steered toward an internal endpoint.
+          **[check] R16:** The precautions named are: restrict retrieval to the `https` scheme; block requests to internal IP address ranges. They are examples, not requirements, so a conforming client-hosted application can still be steered toward an internal endpoint.
         '''
       }
     }

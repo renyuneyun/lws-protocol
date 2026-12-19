@@ -196,12 +196,14 @@ Each arrow carries two layers:
    `token exchange as Client B`, `verified proof` — a quick scan of what
    happens and who does it to whom. It is *not* the payload.
 2. **In the step notes — the detail.** The full HTTP request/response or
-   JSON example (method, path, headers, claims, bodies) copied from the
-   specification, plus the `[spec]`/`[assumption]`/`[R#]` anchor for that
-   step. Notes are shown in the **Walkthrough**: click **Start** at the top
-   of a view and step through with **Next**; the active step card shows the
-   note for that arrow. (Notes are not drawn next to the arrow in the plain
-   diagram view.)
+   JSON example (method, path, headers, claims, bodies), plus a short
+   provenance label at the start of each statement (see
+   [Labels used inside step notes](#labels-used-inside-step-notes-how-to-read-them))
+   so you can tell what comes from the specification, what is an assumption
+   of the threat story, and what is a check or open question. Notes are shown
+   in the **Walkthrough**: click **Start** at the top of a view and step
+   through with **Next**; the active step card shows the note for that arrow.
+   (Notes are not drawn next to the arrow in the plain diagram view.)
 
 The source `.c4` files are written the same way: `'short action' { notes '''
 …full payload…''' }`. This split is deliberate — LikeC4 wraps labels at about
@@ -230,22 +232,41 @@ itself defines; red and amber are the discussion material.
 
 **Keep the adversary separate from the ordinary architecture actor — and keep both.** A red `attack` arrow must originate from a red adversarial participant, not from an ordinary `app-context.lws-client` (P3), Resource Server (P4), Authorization Server (P5), IdP (P2), Controlled Identifier (P1) or Agent (E1). Do **not** solve this by replacing the ordinary actor with the malicious one and dropping the ordinary actor from the view: where a threat story involves both (T1, T3, T4) the normal client stays in the diagram and the malicious client is added alongside it. T1 shows the Normal Client (`app-context.lws-client`, P3) doing its ordinary F3 discovery while `malicious-client` does the writing/injection; T3/T4 show the legitimate `client-b` ("Normal Client (Client B)") alongside `malicious-client` (Client A). The one deliberate exception in which an ordinary actor is the offending party is T2, where the threat text itself names the LWS Client as the party acting without the User's consent (see the comment at the top of `tm-t2-impersonation-through-credentials.c4` and `sources/lws-tm-review-20261205/actor-conflation-audit.md`). If a new view needs an attacker, add an analysis-only `actor` here with `style { color red }`; if a normal actor also takes part, include it too.
 
-### Legend used inside step notes
+### Labels used inside step notes (how to read them)
 
-- `[spec]` — a protocol step or requirement defined by the specification, with
-  the relevant section id where practical (`lws10-core`, `lws10-oauth`).
-- `[R<n>]` / `[check]` — a response/verification recorded in the threat entry.
-- `[assumption]` — an attacker capability or a step not defined by the
-  specification.
-- `[open]` — a question to settle in review.
+The square-bracket labels in Step notes are **editorial provenance markers
+added for this diagram project**. They are not part of the LWS specification,
+the threat text or any quoted payload. They tell the reader where a statement
+comes from. Each label is bold square brackets at the start of the statement
+it marks, so a note is read as ordinary sentences with a short source tag.
 
-Payloads marked **[assumption]** (for example the illustrative `client_id`
-and `redirect_uri` in T3, or the invented `rogue.example` placeholder URI of the
-Malicious Issuer in T1) are not
-examples from the specification; examples copied from the specification name
-the section they come from. When the specification gives no payload for a
-step the note says so and explains why (for example the R6 proof exchanges in
-T4, which the specification does not define yet).
+| Label | What it means | How to treat it |
+| --- | --- | --- |
+| **`[spec]`** | The specification defines this flow or requirement. Where practical the note names the document and section (for example `lws10-oauth §authorization-token-exchange-request`, `lws10-core §moving-resources`). Quoted HTTP/JSON follows the specification's shape or example. | Normative or described protocol behaviour. `MUST`/`SHOULD`/`MAY` in the note are the specification's own force. |
+| **`[assumption]`** | The threat story needs a condition the specification does not define or guarantee here: an attacker capability, a choice of values, a deployment, or an illustrative step. Examples: write access to the CID Document in T1, the proof exchange in T4/R6. | An analytical hypothesis or illustrative choice, not a protocol requirement. The view shows what happens **if** it holds. Concrete payloads under this label (for example the illustrative `client_id` and `redirect_uri` in T3, or the placeholder `https://rogue.example/issuer` of the Malicious Issuer in T1) are invented for the diagram and are not specification examples. |
+| **`[check] R<n>:`** | The sentence states a check, control or requirement that the threat text records as response `R<n>`, or a mitigation from Security/Privacy Considerations. | The note says whether it is an existing requirement, a SHOULD/RECOMMENDED, a proposed response, or only suggested. Green arrows carry these checks; a green arrow does not by itself mean the check is mandatory or implemented. |
+| **`[check]`** (without a code) | The same idea where the check is stated directly from specification text or the arrow is a control that does not correspond to one specific response code (for example T5's 401 for a DPoP-bound or expired token). | Same as above; read the note for the source sentence and the condition (e.g. the token is DPoP-bound or expired). |
+| **`[open] R<n>:`** / **`[open]`** | The specification leaves a mechanism or behaviour undefined or out of scope and the review has not settled the question. Examples: `[open] R7:` in T4, `[open] R12:` in T8. | No defined protocol behaviour yet; the view is an illustrative discussion aid in that branch. |
+| **`[R<n>]`** | Names a response in the threat text itself, used for the alternative-outcome note where two responses are the content of the sentence (for example `[R1]` access control on the CID Document and `[R2]` external CID Document in T1). | A cross-reference to the threat text; read that response there for owner, residual risk and next action. |
+
+The label vocabulary is deliberately small: **`[spec]`**, **`[assumption]`**,
+**`[check]`**, **`[open]`**, plus a response code such as `R5` or `R14` where
+the statement is about a named response. A label can be followed by a code
+(`[check] R6:`) but the code is part of the same label, not another category.
+There are no ad-hoc qualifiers such as "harm", "impact", "illustrative" or
+"attacker action" after the label: that is ordinary sentence content and is
+written in plain words in the note where needed. For example, a harmful
+outcome is identified by the red solid arrow and by the sentence saying what
+the attacker gains, not by a special label.
+
+**How this affects reading a note.** A note may contain several statements
+with different provenance: one paragraph can be `[spec]` (what the protocol
+requires), another `[assumption]` (what the attack or example assumes), and
+another `[check]` (which mitigation applies). Each label starts its own
+paragraph or statement; read each with its own sentence. JSON keys such as
+`"@context": ["https://www.w3.org/ns/cid/v1"]` and HTTP header values inside
+code blocks are example data, not provenance markers. The only bracketed
+markers added by the diagram authors are the bold labels listed above.
 
 ## Updating
 
@@ -261,4 +282,4 @@ in that step's `notes`. To verify: `likec4 export json threat-model/diagrams -o 
 and check every edge has a one-line `label` within 32 characters and that its
 `notes` (md or txt) carries the payload.
 
-The sequencing/causality audit is a second manual check alongside the label/kinds checks. For every changed view confirm that messages follow a request that could cause them, that alternative branches do not leak unconditional outcomes, and that role colours still satisfy the actor rule above. The ground truth remains the threat text: where a view illustrates an assumption (for example T1's generic "issuer" using the OpenID Connect CID Document shape, or T4's unspecified R6 proof exchange), the step notes mark it `[spec]` vs `[assumption]`/`[open]` and the audit record explains it.
+The sequencing/causality audit is a second manual check alongside the label/kinds checks. For every changed view confirm that messages follow a request that could cause them, that alternative branches do not leak unconditional outcomes, and that role colours still satisfy the actor rule above. The ground truth remains the threat text: where a view illustrates an assumption (for example T1's generic "issuer" using the OpenID Connect CID Document shape, or T4's unspecified R6 proof exchange), the step notes carry the provenance labels described above and the audit record explains it. When editing notes, keep the label vocabulary to the table above, put each label at the start of the statement it marks, and do not introduce new bracket tags.

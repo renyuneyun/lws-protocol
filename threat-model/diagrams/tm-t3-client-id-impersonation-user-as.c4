@@ -1,8 +1,8 @@
 // T3 — Client ID Impersonation (to User Authorization Server)
 // Ground truth: threat-model/threats/t3-client-id-impersonation.js
 // Arrow labels are short actions for scanning; the payload shown on each
-// message and the [spec]/[assumption]/[R#] sources are in the step notes
-// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// message and the sources (spec, assumption, response code) are in the step
+// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
@@ -46,7 +46,7 @@ views {
           '''
         }
         idp-context.identity-provider -[check]-> idp-context.identity-provider 'compares environment to CID' {
-          notes '**[check]** R5: the response is sent only to a location trusted by the claimed Client CID Document. In this branch the requested environment matches the CID and is trusted. A non-matching environment is rejected in the last branch below.'
+          notes '**[check] R5:** the response is sent only to a location trusted by the claimed Client CID Document. In this branch the requested environment matches the CID and is trusted. A non-matching environment is rejected in the last branch below.'
         }
         idp-context.identity-provider -[protocol]-> client-b 'responds to registered location' {
           notes '**[check] R5:** the response to the request that claimed Client B is delivered to Client B\'s registered location (`client-b`), the location trusted by the claimed Client CID Document. It is not delivered to a location chosen by Client A. Client B is the legitimate endpoint receiving the protocol response; Client A does not receive it in this branch.'
@@ -55,7 +55,7 @@ views {
       when 'registered location is attacker-controlled or compromised' {
         idp-context.identity-provider -[threat]-> malicious-client 'impersonation not blocked' {
           notes '''
-            **[open] R5** notes impersonation is blocked only "as long as those specified locations are not compromised".
+            **[open] R5:** the threat response notes impersonation is blocked only "as long as those specified locations are not compromised"; the remaining exposure is a compromised registered location or a compromised User Authorization Server.
 
             If the registered location itself is attacker-controlled or compromised, the environment check can pass and the response is delivered to a location the attacker can read. Client A then still gains Client B's authorization. This is the compromised-registration case, not a simple mismatch; the mismatch case is rejected in the next branch.
           '''

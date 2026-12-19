@@ -1,8 +1,8 @@
 // T5 — Access Token Replay Within the Token Audience
 // Ground truth: threat-model/threats/t5-access-token-replay.js
 // Arrow labels are short actions for scanning; the payload shown on each
-// message and the [spec]/[assumption]/[R#] sources are in the step notes
-// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// message and the sources (spec, assumption, response code) are in the step
+// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
@@ -38,7 +38,9 @@ views {
           "expires_in": 300
         }
         ```
-        **[check] R8** the token audience (`aud`) is a single realm URI, not the whole storage; **R9** lifetime is RECOMMENDED 300 s or less, not required.
+        **[check] R8:** The token audience (`aud`) is a single realm URI, not the whole storage.
+
+        **[check] R9:** Lifetime is RECOMMENDED 300 s or less, not required.
 
         Example access token (lws10-oauth §authorization-example-access-token), payload:
         ```json

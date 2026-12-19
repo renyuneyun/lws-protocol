@@ -1,8 +1,8 @@
 // T10 — Retained Identifier Discloses Original Container
 // Ground truth: threat-model/threats/t10-retained-identifier-disclosure.js
 // Arrow labels are short actions for scanning; the payload shown on each
-// message and the [spec]/[assumption]/[R#] sources are in the step notes
-// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// message and the sources (spec, assumption, response code) are in the step
+// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
@@ -48,7 +48,7 @@ views {
           notes '''
             **[spec]** lws10-core §moving-resources "Identity of the moved resource": the URI of a resource is independent of its position in the containment hierarchy; servers SHOULD preserve the identifier of a moved resource so existing links remain valid, and SHOULD declare whether they do so with `preservesIdentifier`. lws10-core §privacy-moving-resources "Retained Identifiers": the consideration applies only where a server derives identifiers from the containment hierarchy; such a server that preserves the identifier of a moved resource leaves an identifier that continues to disclose the container in which the resource was originally created.
 
-            **[assumption — the harmful scheme combination from T10]** the server derives identifiers from the containment hierarchy AND preserves the moved resource's identifier. Both aspects are permitted (preserving is a SHOULD; hierarchy-derived identifiers are used by some implementations, and the threat text names exactly this combination). The server's identifier allocation is internal handling after the PATCH above, not a request from the normal client.
+            **[assumption]** The server derives identifiers from the containment hierarchy AND preserves the moved resource's identifier. Both aspects are permitted (preserving is a SHOULD; hierarchy-derived identifiers are used by some implementations, and the threat text names exactly this combination). The server's identifier allocation is internal handling after the PATCH above, not a request from the normal client.
 
             Note on the spec's examples: the `preservesIdentifier: false` example (new `anchor: /alice/archive/shoppinglist.txt.meta`, `Content-Location` for the new linkset) describes a hierarchy-derived server that does NOT preserve the identifier; that example therefore belongs to the non-preserving case, not to this disclosure branch. The disclosure branch is the combination specified by T10's threat text.
           '''
@@ -56,7 +56,7 @@ views {
         owner-context.lws-server.resource-server -[protocol]-> app-context.lws-client '204 — old identifier stays valid' {
           notes '''
             **[spec]** lws10-core §moving-resources "Identity of the moved resource": servers SHOULD preserve the identifier of a moved resource so existing links remain valid. When a server preserves the identifier, the resource remains available at the original identifier after its `up` link was changed.
-            **[assumption]** the server here both derives identifiers from the hierarchy and preserves the identifier. The specification does not give a complete response example for this exact combination; the illustrative response below follows the success shape of its moving-resources example (the 204 response used for the opaque-identifier successful move):
+            **[assumption]** The server here both derives identifiers from the hierarchy and preserves the identifier. The specification does not give a complete response example for this exact combination; the illustrative response below follows the success shape of its moving-resources example (the 204 response used for the opaque-identifier successful move):
             ```http
             HTTP/1.1 204 No Content
             ETag: "meta-v4"
@@ -67,7 +67,7 @@ views {
         }
         observer -[protocol]-> owner-context.lws-server.resource-server 'reads resource by identifier' {
           notes '''
-            **[assumption]** a reader (another agent, neutral analysis-only participant `observer`) obtained the preserved identifier, e.g. from an existing link that the server intended to keep valid. It now issues an ordinary GET to read the resource. Reading an identifier is not an attacker action.
+            **[assumption]** A reader (another agent, neutral analysis-only participant `observer`) obtained the preserved identifier, e.g. from an existing link that the server intended to keep valid. It now issues an ordinary GET to read the resource. Reading an identifier is not an attacker action.
             ```http
             GET https://storage.example/alice/notes/shoppinglist.txt HTTP/1.1
             ```
@@ -75,7 +75,7 @@ views {
         }
         owner-context.lws-server.resource-server -[threat]-> observer 'identifier encodes old container' {
           notes '''
-            **[assumption — disclosure]** the read succeeds and the identifier disclosed to the reader is the preserved hierarchy-derived identifier, whose path includes the original container `notes/`. The reader learns that the resource was originally created in `/alice/notes/`, even though it has been moved. This is the server-side consequence (harm) drawn from the successful read, not a separate push.
+            **[assumption]** The read succeeds and the identifier disclosed to the reader is the preserved hierarchy-derived identifier, whose path includes the original container `notes/`. The reader learns that the resource was originally created in `/alice/notes/`, even though it has been moved. This is the server-side consequence (harm) drawn from the successful read, not a separate push.
             **[spec]** lws10-core §privacy-moving-resources: the retained identifier continues to disclose the container in which the resource was originally created. T10 is a "non-message concern": it is about what the identifier encodes, not about a secret being sent in a response body.
           '''
         }
@@ -97,14 +97,14 @@ views {
         }
         observer -[protocol]-> owner-context.lws-server.resource-server 'reads opaque identifier' {
           notes '''
-            **[assumption]** a reader obtains the identifier `https://storage.example/f8c3de3d` (e.g. from an existing link) and reads it. This is an ordinary read, not an attacker action.
+            **[assumption]** A reader obtains the identifier `https://storage.example/f8c3de3d` (e.g. from an existing link) and reads it. This is an ordinary read, not an attacker action.
             ```http
             GET https://storage.example/f8c3de3d HTTP/1.1
             ```
           '''
         }
         owner-context.lws-server.resource-server -[check]-> observer 'no container position encoded' {
-          notes '**[check] R14:** the identifier is opaque: it never encoded a position in the hierarchy and gives the reader no original container (nor destination container). The server treats identifiers as opaque, as the specification recommends, so it eliminates this disclosure while still preserving links. This branch has no harmful outcome.'
+          notes '**[check] R14:** The identifier is opaque: it never encoded a position in the hierarchy and gives the reader no original container (nor destination container). The server treats identifiers as opaque, as the specification recommends, so it eliminates this disclosure while still preserving links. This branch has no harmful outcome.'
         }
       }
     }

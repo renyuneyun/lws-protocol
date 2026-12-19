@@ -1,8 +1,8 @@
 // T12 — Activity Tracking and Actor Disclosure via Notifications
 // Ground truth: threat-model/threats/t12-notification-activity-tracking.js
 // Arrow labels are short actions for scanning; the payload shown on each
-// message and the [spec]/[assumption]/[R#] sources are in the step notes
-// (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
+// message and the sources (spec, assumption, response code) are in the step
+// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
@@ -26,7 +26,8 @@ views {
     subscriber -[protocol]-> owner-context.lws-server.resource-server 'POST subscription' {
       technology 'HTTPS'
       notes '''
-        **[spec]** lws10-core §terminology: a subscriber is the agent that creates a subscription and receives the resulting notifications. **[spec]** §subscriptions: to receive notifications a subscriber creates a subscription by sending an authenticated POST request to the serviceEndpoint of the NotificationService.
+        **[spec]** lws10-core §terminology: a subscriber is the agent that creates a subscription and receives the resulting notifications.
+        **[spec]** lws10-core §subscriptions: to receive notifications a subscriber creates a subscription by sending an authenticated POST request to the serviceEndpoint of the NotificationService.
 
         **[spec]** lws10-core §subscription-request example:
         ```http
@@ -50,14 +51,14 @@ views {
     alt 'R17 — notification for one resource change (alternative delivery outcomes)' {
       when 'subscriber not authorized for the resource — notification withheld' {
         owner-context.lws-server.resource-server -[check]-> subscriber 'withholds notification' {
-          notes '**[check] R17** lws10-core §security-notifications "Information Disclosure": access control on subscriptions and on individual notification delivery MUST be consistent with access control on the underlying resources. lws10-core §privacy-notifications: subscribers SHOULD only receive notifications for resources they are authorized to access. §subscription-authorization: a server MUST NOT deliver a notification about a resource that the subscriber is not authorized to read at the time the event occurs. This applies within a subscription scope, including subcontainers; authorization is checked at delivery time as well as at subscription time. No notification (and no timing/actor signal about that resource) is sent in this branch.'
+          notes '**[check] R17:** lws10-core §security-notifications "Information Disclosure" requires that access control on subscriptions and on individual notification delivery MUST be consistent with access control on the underlying resources. lws10-core §privacy-notifications: subscribers SHOULD only receive notifications for resources they are authorized to access. §subscription-authorization: a server MUST NOT deliver a notification about a resource that the subscriber is not authorized to read at the time the event occurs. This applies within a subscription scope, including subcontainers; authorization is checked at delivery time as well as at subscription time. No notification (and no timing/actor signal about that resource) is sent in this branch.'
         }
       }
       when 'subscriber authorized — actor omitted by default (R17 SHOULD)' {
         owner-context.lws-server.resource-server -[check]-> subscriber 'notification without actor' {
           notes '''
             **[spec]** if the subscriber is authorized to read the resource at the time of the change, the server delivers the notification. lws10-core §privacy-notifications "Timing Analysis": notifications inherently reveal when resources change; the timing of notifications can reveal usage patterns even when content is not disclosed.
-            **[check] R17** lws10-core §privacy-notifications "Actor Disclosure": the `actor` property SHOULD be omitted by default; servers MAY make its inclusion configurable. `actor` is an OPTIONAL property of the activity (a URI identifying the agent that performed the action; lws10-core §notification-data-model). In this branch the delivered notification omits the actor property.
+            **[check] R17:** lws10-core §privacy-notifications "Actor Disclosure" says the `actor` property SHOULD be omitted by default; servers MAY make its inclusion configurable. `actor` is an OPTIONAL property of the activity (a URI identifying the agent that performed the action; lws10-core §notification-data-model). In this branch the delivered notification omits the actor property.
 
             **[spec]** notification envelope example (Delete activity) — lws10-core §notification-data-model (it has no `actor`):
             ```json
@@ -78,7 +79,7 @@ views {
           '''
         }
         subscriber -[threat]-> subscriber 'learns timing / usage pattern' {
-          notes '**[assumption — harm]** from the delivered notification (its existence and timing / frequency), an authorized subscriber can infer when resources change and observe usage patterns even without content or actor. lws10-core §privacy-notifications "Timing Analysis": the timing of notifications can reveal usage patterns even when content is not disclosed. Actor omission does not mitigate this; the specification offers no timing obfuscation. The subscriber is authorized to receive notifications, so this is an information revelation to it rather than unauthorized access. This red solid self-edge is the resulting privacy harm, not another message.'
+          notes '**[assumption]** from the delivered notification (its existence and timing / frequency), an authorized subscriber can infer when resources change and observe usage patterns even without content or actor. lws10-core §privacy-notifications "Timing Analysis": the timing of notifications can reveal usage patterns even when content is not disclosed. Actor omission does not mitigate this; the specification offers no timing obfuscation. The subscriber is authorized to receive notifications, so this is an information revelation to it rather than unauthorized access. This red solid self-edge is the resulting privacy harm, not another message.'
         }
       }
       when 'subscriber authorized — actor included (MAY be configurable)' {
@@ -107,10 +108,10 @@ views {
           '''
         }
         subscriber -[threat]-> subscriber 'learns timing / usage pattern' {
-          notes '**[assumption — harm]** the delivered notification reveals that the resource changed and its timing/frequency can reveal usage patterns even without content. lws10-core §privacy-notifications "Timing Analysis": timing can reveal usage patterns even when content is not disclosed. This harm exists for authorized subscribers regardless of the actor property; actor omission does not mitigate it.'
+          notes '**[assumption]** the delivered notification reveals that the resource changed and its timing/frequency can reveal usage patterns even without content. lws10-core §privacy-notifications "Timing Analysis": timing can reveal usage patterns even when content is not disclosed. This harm exists for authorized subscribers regardless of the actor property; actor omission does not mitigate it.'
         }
         subscriber -[threat]-> subscriber 'learns who made the change' {
-          notes '**[assumption — harm]** because the actor property is present in the delivered notification, the subscriber learns the identity of the agent that performed the action in addition to learning when it happened. lws10-core §privacy-notifications "Actor Disclosure": including the actor property in notifications reveals who made changes; this may be inappropriate in some contexts. R17 recommends omission by default, but inclusion is permitted (MAY be configurable), so this outcome remains possible. This red solid self-edge is the resulting disclosure, not another request.'
+          notes '**[assumption]** because the actor property is present in the delivered notification, the subscriber learns the identity of the agent that performed the action in addition to learning when it happened. lws10-core §privacy-notifications "Actor Disclosure": including the actor property in notifications reveals who made changes; this may be inappropriate in some contexts. R17 recommends omission by default, but inclusion is permitted (MAY be configurable), so this outcome remains possible. This red solid self-edge is the resulting disclosure, not another request.'
         }
       }
     }

@@ -2,10 +2,11 @@
 // Ground truth: threat-model/threats/t7-privilege-combination-on-move.js
 // Arrow labels are short actions for scanning; the payload shown on each
 // message and the sources (spec, assumption, response code) are in the step
-// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
-// green solid = check/mitigation (R#); red dashed = attacker action or
-// assumption; red solid = harmful outcome; amber dashed = open question.
-// Full legend in README.md.
+// notes (Start -> Walkthrough). Arrow colours encode risk level, not actor
+// colour: blue solid = ordinary protocol step; green solid = check or mitigation
+// (R#); orange dashed = attacker or untrusted step (precursor); purple solid =
+// secondary harmful/risky outcome; gray dashed = open question; RED solid = the
+// single most important risk outcome in the view (critical). Full legend in README.md.
 //
 // Role note (extended 2026-12-19): `legitimate-user` (E1 User, neutral) is the legitimate User
 // (agent/requester) whose resources are being moved; `app-context.lws-client`
@@ -13,8 +14,8 @@
 // authorization failure on this input, not an attacker stealing credentials.
 // The User/agent whose move is accepted only on metadata-update authorization
 // may be an ordinary user whose request is under-checked; the broken control
-// is the Resource Server's. No separate red Attacker Client is needed here:
-// the red edges mark the resulting privilege crossing and state.
+// is the Resource Server's. No separate Attacker Client is needed here:
+// the purple 204/accept consequence is secondary and the red self-edge marks the resulting privilege crossing (the headline harm).
 //
 // Causal note: the client sends one PATCH; the resource server's internal
 // authorization checks happen because it is handling that request. Both
@@ -79,7 +80,7 @@ views {
       when 'R11 not followed — only metadata-update authorization evaluated' {
         owner-context.lws-server.resource-server -[threat]-> app-context.lws-client 'accepts move on update auth only' {
           notes '''
-            **[assumption]** The server evaluates only the authorization to update the resource metadata and skips the required delete-in-source / create-in-destination checks above. The PATCH is accepted, so the move is applied without the combined privilege being checked. This red solid edge is a harmful outcome of the defective handling, not a new request from the client.
+            **[assumption]** The server evaluates only the authorization to update the resource metadata and skips the required delete-in-source / create-in-destination checks above. The PATCH is accepted, so the move is applied without the combined privilege being checked. This purple solid edge is a consequential risky consequence of the defective handling, below the red privilege-boundary state, not a new request from the client.
 
             Illustrative response of the defective server:
             ```http
@@ -87,8 +88,8 @@ views {
             ```
           '''
         }
-        owner-context.lws-server.resource-server -[threat]-> owner-context.lws-server.resource-server 'resource crosses boundary' {
-          notes '**[assumption]** After the defective server accepted the move above, the resource has been placed in a container the agent cannot write to, or removed from one it cannot delete from. Moving a resource combined the effects of a delete in the source and a create in the destination; evaluating only metadata-update authorization let the agent exercise privileges it does not hold in those containers. This red solid self-edge is the resulting state across the privilege boundary, not an instruction or a second request by the client and not a separate message.'
+        owner-context.lws-server.resource-server -[critical]-> owner-context.lws-server.resource-server 'resource crosses boundary' {
+          notes '**[assumption]** After the defective server accepted the move above, the resource has been placed in a container the agent cannot write to, or removed from one it cannot delete from. Moving a resource combined the effects of a delete in the source and a create in the destination; evaluating only metadata-update authorization let the agent exercise privileges it does not hold in those containers. This red solid self-edge is the resulting state across the privilege boundary — the headline risk outcome — not an instruction or a second request by the client and not a separate message.'
         }
       }
     }

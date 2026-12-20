@@ -2,10 +2,11 @@
 // Ground truth: threat-model/threats/t8-change-of-applicable-policy.js
 // Arrow labels are short actions for scanning; the payload shown on each
 // message and the sources (spec, assumption, response code) are in the step
-// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
-// green solid = check/mitigation (R#); red dashed = attacker action or
-// assumption; red solid = harmful outcome; amber dashed = open question.
-// Full legend in README.md.
+// notes (Start -> Walkthrough). Arrow colours encode risk level, not actor
+// colour: blue solid = ordinary protocol step; green solid = check or mitigation
+// (R#); orange dashed = attacker or untrusted step (precursor); purple solid =
+// secondary harmful/risky outcome; gray dashed = open question; RED solid = the
+// single most important risk outcome in the view (critical). Full legend in README.md.
 //
 // Causal note (rewritten): the PATCH that actually moves the resource is no
 // longer placed before the R12 alternatives. In the surfaced branch the
@@ -14,7 +15,7 @@
 // to proceed, does the PATCH happen. In the not-surfaced branch the single
 // PATCH that moves the resource happens without that disclosure, and the
 // 204-plus-new-policy consequence follows. R12's mechanism is proposed and
-// out of scope of the specification; the ask/return steps are amber open.
+// out of scope of the specification; the ask/return steps are open (neutral gray).
 //
 // Role note (extended 2026-12-19): `legitimate-user` (E1 User, neutral) is the legitimate User /
 // storage controller deciding whether to move the resource; the Normal LWS
@@ -30,7 +31,7 @@ views {
     alt 'R12 — surfacing before the move vs. unnoticed move (proposed; mechanism out of scope)' {
       when 'surfaced before the move — R12 (proposed)' {
         app-context.lws-client -[open]-> owner-context.lws-server.resource-server 'asks destination policy' {
-          notes '**[open] R12:** What the server would return is not defined: the specification says how an implementation makes the consequence visible is outside its scope. Before moving, the client asks for the policy applicable to the destination container. The request itself is drawn amber dashed because both the mechanism and this query shape are outside the specification.'
+          notes '**[open] R12:** What the server would return is not defined: the specification says how an implementation makes the consequence visible is outside its scope. Before moving, the client asks for the policy applicable to the destination container. The request itself is drawn gray dashed because both the mechanism and this query shape are outside the specification (neutral open marker, not a risk colour).'
         }
         owner-context.lws-server.resource-server -[open]-> app-context.lws-client 'returns destination policy' {
           notes '**[open]** the concrete policy representation is not specified. The destination policy governs a wider or narrower agent set than the source policy. This response is caused by the client\'s ask above.'
@@ -88,7 +89,7 @@ views {
             **[assumption]** the destination container is governed by a different (e.g. more permissive) policy, and the up link is changed without the client or server surfacing that policy difference to the agent. This is the actual move request in the not-surfaced branch; there is no earlier PATCH before it.
           '''
         }
-        owner-context.lws-server.resource-server -[threat]-> app-context.lws-client '204 — new policy now applies' {
+        owner-context.lws-server.resource-server -[critical]-> app-context.lws-client '204 — new policy now applies' {
           notes '''
             **[spec]** the 204 response from the moving-resources example; the response carries the new up link, not the policy difference:
             ```http
@@ -98,7 +99,7 @@ views {
             ```
             **[assumption]** no policy was edited and the resource content did not change, yet the move succeeds without disclosure. The agent did not realize the destination is governed by a more permissive policy.
 
-            Impact: the policy applicable to the new position now governs access — a wider set of agents can access the resource (or a narrower one loses it). This red solid edge is the consequence of the accepted PATCH; it is not a new request.
+            Impact: the policy applicable to the new position now governs access — a wider set of agents can access the resource (or a narrower one loses it). This red solid edge is the headline consequence of the accepted PATCH — the widened/new policy applies unnoticed — not a new request.
           '''
         }
       }

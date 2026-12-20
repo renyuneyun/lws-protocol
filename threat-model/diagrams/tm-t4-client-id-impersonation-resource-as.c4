@@ -2,19 +2,20 @@
 // Ground truth: threat-model/threats/t4-client-id-impersonation-resource-server.js
 // Arrow labels are short actions for scanning; the payload shown on each
 // message and the sources (spec, assumption, response code) are in the step
-// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
-// green solid = check/mitigation (R#); red dashed = attacker action or
-// assumption; red solid = harmful outcome; amber dashed = open question.
-// Full legend in README.md.
+// notes (Start -> Walkthrough). Arrow colours encode risk level, not actor
+// colour: blue solid = ordinary protocol step; green solid = check or mitigation
+// (R#); orange dashed = attacker or untrusted step (precursor); purple solid =
+// secondary harmful/risky outcome; gray dashed = open question; RED solid = the
+// single most important risk outcome in the view (critical). Full legend in README.md.
 //
 // Participant / role note (2026-12-20; all roles stay distinct):
 //   * `client-b` is the normal, legitimate Normal Client (Client B). It first
 //     performs its own ordinary token exchange and receives an access token
 //     for itself. That is the legitimate baseline, not part of the attack.
-//   * `attacker` (red) is the Illegitimate User / Attacker behind the
+//   * `attacker` (red human actor) is the Illegitimate User / Attacker behind the
 //     impersonation attempt: not authorised to act as or represent Client B.
 //     Its only edge is to its own client, `attacker-client`.
-//   * `attacker-client` (red, analysis-only) is the Attacker Client — Client A,
+//   * `attacker-client` (analysis-only, indigo-toned) is the Attacker Client — Client A,
 //     the illegal User's own client process. It claims Client B's client_id at
 //     the token endpoint. In the R6 branch it first obtains a proof of its own
 //     verified client identity, then presents that proof with its request
@@ -58,7 +59,7 @@ views {
     }
     alt 'client authentication at the token endpoint (R6 / R7)' {
       when 'R6 — proof from User AS (proposed Transfer; exchange illustrative)' {
-        attacker-client -[protocol]-> idp-context.identity-provider 'requests client identity proof' {
+        attacker-client -[attack]-> idp-context.identity-provider 'requests client identity proof' {
           notes '''
             **[check] R6:** This is the proposed Transfer response (T4). The User Authorization Server verifies the identity of the Client and issues a proof accompanying the Client's request to the Resource Authorization Server, which in turn verifies that the proof is authentic with the User Authorization Server. R6 is a proposed response in the threat model, not a defined wire protocol.
 
@@ -130,7 +131,7 @@ views {
             R6 is a proposed Transfer of verification to the User Authorization Server; R7 keeps it at the Resource Authorization Server but names the need only.
           '''
         }
-        owner-context.lws-server.authorization-server -[threat]-> attacker-client '200 OK — token for Client B' {
+        owner-context.lws-server.authorization-server -[critical]-> attacker-client '200 OK — token for Client B' {
           notes '''
             **[assumption]** This is reached when no client verification binds the request to Client A. The AS accepts the unverified claim to be Client B and returns the token to Client A (the attacker's client), which is the harm: the attacker now holds an access token carrying the legitimate Client B's identity.
             **[spec]** lws10-oauth §authorization-token-exchange-response — example success response:
@@ -141,7 +142,7 @@ views {
               "expires_in": 300
             }
             ```
-            The token then carries the identity of Client B, giving the attacker (through Client A) authorization it should not have. This red solid edge is the harmful outcome of the R7 branch, not an additional request. The legitimate Client B is not the recipient of this token.
+            The token then carries the identity of Client B, giving the attacker (through Client A) authorization it should not have. This red solid edge is the headline harmful outcome of the R7 branch — an access token carrying Client B identity issued to Client A — not an additional request. The legitimate Client B is not the recipient of this token.
           '''
         }
       }

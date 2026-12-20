@@ -2,12 +2,26 @@
 // arrows a meaning at a glance. They do not change the shared architecture
 // model in lws10-core/diagrams/lws10-core.c4.
 //
-//   protocol  blue solid    a step defined by the specification
-//   check     green solid   a check or mitigation (R#)
-//   attack    red dashed    attacker action or an assumed step
-//   threat    red solid     a harmful outcome
-//   open      amber dashed  an open question / missing mechanism
+// Colour = risk level, not actor colour. Red is reserved for the single most
+// important risk step in a view; it is not used for every attacker action.
+//
+//   protocol   blue solid    ordinary/trusted specification-defined step
+//   check      green solid   a check, control or mitigation (R#)
+//   attack     orange dashed an attacker or untrusted-party action that leads
+//                            towards a risk (attempt/precursor), not itself
+//                            the most important harmful outcome
+//   threat     purple solid  a consequential secondary harm or risky exposure
+//                            that is below the view's headline risk
+//   open       gray dashed   an open question / mechanism the specification
+//                            leaves undefined or out of scope (neutral, not a
+//                            risk colour)
+//   critical   red solid     the most important risk step in the view: the
+//                            decisive harm (impersonation, unauthorized access,
+//                            credential/token disclosure, policy/privilege
+//                            exposure, or privacy leak) the view is about
 specification {
+  color risk-orange #FB923C
+  color risk-purple #8B5CF6
   relationship protocol {
     color blue
     line solid
@@ -17,15 +31,19 @@ specification {
     line solid
   }
   relationship attack {
-    color red
+    color risk-orange
     line dashed
   }
   relationship threat {
-    color red
+    color risk-purple
     line solid
   }
   relationship open {
-    color amber
+    color gray
     line dashed
+  }
+  relationship critical {
+    color red
+    line solid
   }
 }

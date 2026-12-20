@@ -2,14 +2,15 @@
 // Ground truth: threat-model/threats/t10-retained-identifier-disclosure.js
 // Arrow labels are short actions for scanning; the payload shown on each
 // message and the sources (spec, assumption, response code) are in the step
-// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
-// green solid = check/mitigation (R#); red dashed = attacker action or
-// assumption; red solid = harmful outcome; amber dashed = open question.
-// Full legend in README.md.
+// notes (Start -> Walkthrough). Arrow colours encode risk level, not actor
+// colour: blue solid = ordinary protocol step; green solid = check or mitigation
+// (R#); orange dashed = attacker or untrusted step (precursor); purple solid =
+// secondary harmful/risky outcome; gray dashed = open question; RED solid = the
+// single most important risk outcome in the view (critical). Full legend in README.md.
 //
 // Participant note: the reader is the neutral analysis-only `observer`
 // (an agent that reads an identifier), not an attacker; the protocol/threat
-// distinction is why the read is blue and only the disclosure is red.
+// distinction is why the read stays blue (ordinary access) and only the disclosure consequence is red.
 //
 // Causal note (rewritten): this is a non-message concern rendered with the
 // sequence renderer. The moving client's PATCH is the only triggering request.
@@ -73,7 +74,7 @@ views {
             ```
           '''
         }
-        owner-context.lws-server.resource-server -[threat]-> observer 'identifier encodes old container' {
+        owner-context.lws-server.resource-server -[critical]-> observer 'identifier encodes old container' {
           notes '''
             **[assumption]** The read succeeds and the identifier disclosed to the reader is the preserved hierarchy-derived identifier, whose path includes the original container `notes/`. The reader learns that the resource was originally created in `/alice/notes/`, even though it has been moved. This is the server-side consequence (harm) drawn from the successful read, not a separate push.
             **[spec]** lws10-core §privacy-moving-resources: the retained identifier continues to disclose the container in which the resource was originally created. T10 is a "non-message concern": it is about what the identifier encodes, not about a secret being sent in a response body.

@@ -2,12 +2,13 @@
 // Ground truth: threat-model/threats/t6-subscription-abuse.js
 // Arrow labels are short actions for scanning; the payload shown on each
 // message and the sources (spec, assumption, response code) are in the step
-// notes (Start -> Walkthrough). Arrow colours: blue solid = protocol step;
-// green solid = check/mitigation (R#); red dashed = attacker action or
-// assumption; red solid = harmful outcome; amber dashed = open question.
-// Full legend in README.md.
+// notes (Start -> Walkthrough). Arrow colours encode risk level, not actor
+// colour: blue solid = ordinary protocol step; green solid = check or mitigation
+// (R#); orange dashed = attacker or untrusted step (precursor); purple solid =
+// secondary harmful/risky outcome; gray dashed = open question; RED solid = the
+// single most important risk outcome in the view (critical). Full legend in README.md.
 //
-// Participant note: the abuser is `abusive-subscriber` (red, analysis-only),
+// Participant note: the abuser is `abusive-subscriber` (amber-toned analysis-only),
 // not the neutral Subscriber of T12. The threat text does not require an
 // authenticated subscriber: "a subscriber, or an attacker who can reach a
 // notification endpoint". The legitimate Subscriber is not used in this view.
@@ -50,7 +51,7 @@ views {
           abusive-subscriber -[attack]-> owner-context.lws-server.resource-server 'repeats request / delivery' {
             notes '**[assumption]** The subscription attempt or the resulting delivery is repeated without rate limiting or endpoint verification. There is no accepted rate bound in this branch.'
           }
-          owner-context.lws-server.resource-server -[threat]-> abusive-subscriber 'notification delivery' {
+          owner-context.lws-server.resource-server -[critical]-> abusive-subscriber 'notification delivery' {
             notes '''
               **[spec]** notification envelope shape from lws10-core §notification-data-model example (Delete):
               ```json
@@ -73,7 +74,7 @@ views {
                 }
               }
               ```
-              **[assumption]** Each request can drive notification delivery with no rate limit and no endpoint verification in force. Impact: notification service abuse and resource exhaustion (an amplification/flooding loop). This red solid edge is the harm caused by the repeated loop, not an additional attacker request.
+              **[assumption]** Each request can drive notification delivery with no rate limit and no endpoint verification in force. Impact: notification service abuse and resource exhaustion (an amplification/flooding loop). This red solid edge is the headline availability harm caused by the repeated loop (notification delivery flooding), not an additional attacker request.
             '''
           }
         }

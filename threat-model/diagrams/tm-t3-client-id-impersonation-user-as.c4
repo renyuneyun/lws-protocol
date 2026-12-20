@@ -7,20 +7,19 @@
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
 //
-// Participant / role note (extended 2026-12-19):
+// Participant / role note (2026-12-20):
 //   * `attacker` (red) is the Illegitimate User / Attacker behind the
-//     impersonation attempt: an adversarial principal that is not
-//     authorised to act as Client B.
-//   * `malicious-client` (red) is Client A, the attacker's own client, which
-//     sends the authentication request claiming to be Client B. It is
-//     distinct from the legitimate `client-b` (Normal Client (Client B)).
-//   * `client-b` (neutral) is the legitimate client whose identity is
-//     claimed and who receives the R5-protected protocol response at its
-//     registered location. It is never replaced by the malicious client.
-//   * The legitimate Client B's user, where relevant, acts through
-//     `client-b`; this threat does not draw a separate end-user interaction
-//     because the attack starts at the client-ID assertion. The "agent"
-//     actors below are the legitimate Client B / its user, not attackers.
+//     impersonation attempt: not authorised to act as Client B. Its only edge
+//     is to its own client, `attacker-client`.
+//   * `attacker-client` (red) is Client A, the illegal User's own client. It
+//     sends the authentication request claiming to be Client B. It is distinct
+//     from the legitimate `client-b`.
+//   * `client-b` (neutral) is the legitimate Normal Client (Client B), whose
+//     identity is claimed and who receives the R5-protected response at its
+//     registered location. It is never replaced by the attacker client.
+//   * The legitimate Client B's User/operator is represented by `client-b`
+//     (no separate end-user arrow is needed: the attack starts at the
+//     client-ID assertion).
 //
 // Causal note: the R5 outcomes are alternatives after Client A's request.
 // A mismatch in a trustworthy environment is not the same as a compromised
@@ -29,17 +28,17 @@
 views {
   dynamic view tm-t3-client-id-impersonation-user-as {
     title 'T3 — Client ID Impersonation at the User Authorization Server'
-    description 'The attacker (an Illegitimate User) uses its own client, Malicious Client (Client A), to claim to be Client B during authentication at the User Authorization Server. The legitimate Normal Client (Client B) keeps its own identity and registered location. R5 checks the client environment (e.g. redirect URL) against the Client CID Document and responds only to a trusted registered location: a mismatched environment is rejected; if the registered location itself is attacker-controlled or compromised, impersonation is not blocked.'
+    description 'The attacker (an Illegitimate User) uses its own Attacker Client (Client A) to claim to be Client B during authentication at the User Authorization Server. The legitimate Normal Client (Client B) keeps its own identity and registered location. R5 checks the client environment (e.g. redirect URL) against the Client CID Document and responds only to a trusted registered location: a mismatched environment is rejected; if the registered location itself is attacker-controlled or compromised, impersonation is not blocked.'
     variant sequence
-    attacker -[attack]-> malicious-client 'drives impersonation as Client A' {
-      notes '**[assumption]** The attacker is an Illegitimate User / adversarial principal that is not authorised to act as Client B and drives the client-ID impersonation attempt through its own client, `malicious-client` (Client A). The attacker and Client A are distinct from the legitimate Normal Client (Client B), which does not participate in the impersonation request.'
+    attacker -[attack]-> attacker-client 'drives impersonation as Client A' {
+      notes '**[assumption]** The attacker is an Illegitimate User / adversarial principal that is not authorised to act as Client B and drives the client-ID impersonation attempt through its own client, `attacker-client` (the Attacker Client, Client A). The attacker and its client are distinct from the legitimate Normal Client (Client B), which does not participate in the impersonation request.'
     }
-    malicious-client -[attack]-> idp-context.identity-provider 'authenticates as Client B' {
+    attacker-client -[attack]-> idp-context.identity-provider 'authenticates as Client B' {
       technology 'HTTPS'
       notes '''
         **[spec]** lws10-oauth: the client authenticates at the User Authorization Server; the Client CID Document names the client environment (R5).
 
-        **[assumption]** Client A (the attacker's client) claims the identity of Client B in this request. Illustrative request (parameter names are placeholders; the current LWS OAuth profile does not normatively define this authorization request, it describes the redirect/environment check only in the threat response R5):
+        **[assumption]** Client A — the Attacker Client, the illegitimate User's own client — claims the identity of Client B in this request. Illustrative request (parameter names are placeholders; the current LWS OAuth profile does not normatively define this authorization request, it describes the redirect/environment check only in the threat response R5):
         ```http
         GET …/authorize?client_id=https%3A%2F%2Fclient-b.example%2Fid&redirect_uri=https%3A%2F%2F…
         ```
@@ -67,17 +66,17 @@ views {
         }
       }
       when 'registered location is attacker-controlled or compromised' {
-        idp-context.identity-provider -[threat]-> attacker 'gains Client B authorization' {
+        idp-context.identity-provider -[threat]-> attacker-client 'gains Client B authorization' {
           notes '''
             **[open] R5:** the threat response notes impersonation is blocked only "as long as those specified locations are not compromised"; the remaining exposure is a compromised registered location or a compromised User Authorization Server.
 
-            If the registered location itself is attacker-controlled or compromised, the environment check can pass and the response is delivered to a location the attacker (the Illegitimate User behind Client A) can read. The attacker then still gains Client B's authorization through its own malicious client. This is the compromised-registration case, not a simple mismatch; the mismatch case is rejected in the next branch.
+            If the registered location itself is attacker-controlled or compromised, the environment check can pass and the response is delivered to a location the attacker can read. The attacker's Attacker Client (Client A) then still gains Client B's authorization. This is the compromised-registration case, not a simple mismatch; the mismatch case is rejected in the next branch.
           '''
         }
       }
       when 'environment does not match the registered CID' {
-        idp-context.identity-provider -[check]-> malicious-client 'rejects mismatched environment' {
-          notes '**[check] R5:** the response is sent only to a location trusted by the claimed Client CID Document. If the environment offered in the request does not match the CID (or is not a registered, trusted location), the server does not treat it as a valid response destination and rejects the request. The exact error response is illustrative; R5 states the trust condition on the response location. Because the registered locations are intact here, the attacker (Client A) is refused and impersonation is blocked.'
+        idp-context.identity-provider -[check]-> attacker-client 'rejects mismatched environment' {
+          notes '**[check] R5:** the response is sent only to a location trusted by the claimed Client CID Document. If the environment offered in the request does not match the CID (or is not a registered, trusted location), the server does not treat it as a valid response destination and rejects the request. The exact error response is illustrative; R5 states the trust condition on the response location. Because the registered locations are intact here, the Attacker Client (Client A, acting for the attacker) is refused and impersonation is blocked.'
         }
       }
     }

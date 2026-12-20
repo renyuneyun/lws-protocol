@@ -1,21 +1,45 @@
 // Analysis-only participants used by the threat discussion diagrams.
 // They are not part of the LWS architecture model in lws10-core.c4 and
 // never appear in the core views; they exist only so a threat story can be
-// drawn when an attacker or a second party takes part in the interaction.
+// drawn when an attacker, a risk client, or a second party takes part in the
+// interaction.
+//
+// Role vocabulary (see README.md "Who is who" and
+// sources/lws-tm-review-20261205/actor-role-extension.md):
+//   * Neutral people / ordinary architecture participants are blue or neutral:
+//     agent (E1 User), client-b (Normal Client (Client B)), subscriber,
+//     observer, and the core LWS Client/AS/RS/IdP/CID.
+//   * Red analysis-only participants are adversaries or attacker-controlled
+//     resources: attacker (Illegitimate User), malicious-client, Malicious
+//     Issuer, token-holder, unauthorized-agent, abusive-subscriber,
+//     malicious-rs, untrusted-as.
+//   * A risk client is a client that a legitimate User can be induced to use
+//     and whose behaviour creates risk (compromised, vulnerable, or
+//     attacker-controlled). `malicious-client` serves both the explicitly
+//     attacker-controlled client and the risky client in T1/T2/T3/T4.
+//     Keep the legitimate User / Normal Client in the same view: do not
+//     replace them by the red actors.
 model {
-  actor attacker 'Attacker' {
-    description 'Generic adversarial party in a threat story (analysis-only).'
+  actor legitimate-user 'Legitimate User' {
+    description 'The legitimate, non-malicious User (E1 User / agent), typically the CID owner whose identity, authorisation and Storage Resources are at stake. This analysis-only person actor makes the legitimate-User side explicit, separately from the Client processes the User may use. In T1 the User is induced to use the Malicious Client and is not the attacker. In T5/T11 the User is the party whose resource request or token is abused. Analysis-only.'
+  }
+  actor attacker 'Illegitimate User / Attacker' {
+    description 'A malicious end user (or other adversarial principal) who is not authorized to act as the legitimate User and seeks access or authorization it should not have. Distinct from any client process. In T1 the attacker uses its own client and the injected Malicious Issuer after the legitimate User has been induced to use the Malicious Client. In T3/T4/T5 it is the adversarial party behind the impersonation or replay. Analysis-only.'
     style { color red }
   }
   actor malicious-client 'Malicious Client' {
-    description 'An attacker-controlled client: the "Client" that tampers with the CID Document in T1, and Client A impersonating Client B in T3/T4. Shown alongside the normal client, never as a replacement for it (analysis-only).'
+    description 'An attacker-controlled or otherwise risky client process. In T1 the legitimate User is induced to use this client; it holds write permission on the User CID Document and injects the Malicious Issuer. In T2 the LWS Client is the risky client acting with the User credentials. In T3/T4 it is Client A impersonating Client B. Shown alongside the legitimate User and Normal Client where they take part; never a replacement for them (analysis-only).'
+    style { color red }
+  }
+  actor attacker-client 'Attacker Client' {
+    description 'The illegal User / attacker\'s own client process. In T1, after the legitimate User has been induced to use the Malicious Client and the CID Document has been tampered with, the attacker uses this client to obtain a credential from the Malicious Issuer and access resources as the legitimate User. Distinct from the Malicious Client that edited the CID Document and from the legitimate User\'s Normal Client. Analysis-only.'
     style { color red }
   }
   actor client-b 'Normal Client (Client B)' {
-    description 'The normal, legitimate client whose identity Client A claims in T3/T4. Its own protocol steps are drawn in blue, not red (analysis-only).'
+    description 'The normal, legitimate client whose identity Client A claims in T3/T4. Its own protocol steps are drawn in blue, not red (analysis-only). In T4 it is also the Normal Client performing its own baseline token exchange.'
   }
   actor rogue-issuer 'Malicious Issuer' {
-    description 'An issuer injected into the CID Document that the attacker controls (analysis-only).'
+    description 'The issuer injected into the CID Document that the attacker controls. In T1 it issues the forged credential to the attacker\'s Attacker Client and returns its signing key when the AS resolves the tampered designation. Analysis-only.'
     style { color red }
   }
   actor token-holder 'Token Holder (stolen bearer token)' {

@@ -26,11 +26,21 @@
 // to obtain a token for the attacker-chosen realm and present it to the
 // hostile server, which can replay it. R16 is the client-side exposure when
 // retrieving attacker-chosen discovery documents.
+//
+// Role note (extended 2026-12-19): `legitimate-user` (E1 User, neutral) is
+// the legitimate User on whose behalf `app-context.lws-client` (the normal LWS
+// Client) requests resources. The attacker-controlled roles here are servers
+// (`malicious-rs` and `untrusted-as`), not a separate attacker client inside
+// the victim's browser. The harm branches show the legitimate User's client being steered
+// by those servers; the Client and User are the harmed parties, not attackers.
 views {
   dynamic view tm-t11-untrusted-discovery-metadata {
     title 'T11 — Untrusted Discovery Metadata'
-    description 'A client requests a protected resource from a hostile resource server and receives a 401 whose challenge values (realm, resource_metadata) that server chose. R15 requires the client to validate the metadata URL and resource against the requested URI and the returned token audience against the challenge realm, together with the AS resource-to-realm mapping; when those checks pass, the client proceeds with the token exchange and may present a realm-bound access token to the contacted server, which the checks do not make trustworthy. When a check fails the client stops. Residual attack paths: a client with no trust policy follows metadata to an authorization server it does not trust and discloses its credential; or, where the R15 realm binding is not enforced, a malicious server relays another realm and the client obtains a token for that realm, presents it to the hostile server, which can then replay it. R16 warns about SSRF when a client fetches resource-server-chosen documents on behalf of other parties.'
+    description 'The legitimate User (`legitimate-user`, E1) asks its Normal LWS Client to request a protected resource from a hostile resource server and receives a 401 whose challenge values (realm, resource_metadata) that server chose. R15 requires the client to validate the metadata URL and resource against the requested URI and the returned token audience against the challenge realm, together with the AS resource-to-realm mapping; when those checks pass, the client proceeds with the token exchange and may present a realm-bound access token to the contacted server, which the checks do not make trustworthy. When a check fails the client stops. Residual attack paths: a client with no trust policy follows metadata to an authorization server it does not trust and discloses its credential; or, where the R15 realm binding is not enforced, a malicious server relays another realm and the client obtains a token for that realm, presents it to the hostile server, which can then replay it. R16 warns about SSRF when a client fetches resource-server-chosen documents on behalf of other parties.'
     variant sequence
+    legitimate-user -[protocol]-> app-context.lws-client 'requests protected resource' {
+      notes '**[spec]** F13: the legitimate User (E1, identified by their CID Document) interacts with its Normal LWS Client to access Storage Resources. This is a legitimate request for a protected resource; the Client is misled by the hostile resource server, not the User or Client acting maliciously.'
+    }
     app-context.lws-client -[protocol]-> malicious-rs 'GET protected resource' {
       technology 'HTTPS'
       notes '''

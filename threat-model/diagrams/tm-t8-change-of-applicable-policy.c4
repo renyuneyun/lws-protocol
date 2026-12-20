@@ -15,6 +15,13 @@
 // PATCH that moves the resource happens without that disclosure, and the
 // 204-plus-new-policy consequence follows. R12's mechanism is proposed and
 // out of scope of the specification; the ask/return steps are amber open.
+//
+// Role note (extended 2026-12-19): `legitimate-user` (E1 User, neutral) is the legitimate User /
+// storage controller deciding whether to move the resource; the Normal LWS
+// Client (P3) requests the move and surfaces the policy difference. There is
+// no attacker with stolen credentials in this threat: the risk is that the
+// legitimate User's own move silently changes the applicable policy. The red
+// threat edge marks the resulting exposure, not an attacker identity.
 views {
   dynamic view tm-t8-change-of-applicable-policy {
     title 'T8 — Change of Applicable Policy via the Up Link'
@@ -28,10 +35,10 @@ views {
         owner-context.lws-server.resource-server -[open]-> app-context.lws-client 'returns destination policy' {
           notes '**[open]** the concrete policy representation is not specified. The destination policy governs a wider or narrower agent set than the source policy. This response is caused by the client\'s ask above.'
         }
-        app-context.lws-client -[check]-> agent 'surfaces policy difference' {
+        app-context.lws-client -[check]-> legitimate-user 'surfaces policy difference' {
           notes '**[check] R12:** This is the proposed response. Making the consequence visible to the storage controller and to the agent requesting the move is a useful mitigation, though how an implementation does so is outside the scope. The client shows the policy difference between source and destination to the storage controller / agent. This happens while the resource has not yet been moved.'
         }
-        agent -[check]-> app-context.lws-client 'decides whether to proceed' {
+        legitimate-user -[check]-> app-context.lws-client 'decides whether to proceed' {
           notes '**[check] R12:** This is the proposed response. With the policy difference surfaced, the agent can decide whether to proceed. This is the decision point; a decision not to proceed stops here and no move is requested. The optional step below shows the path when the agent decides to proceed.'
         }
         opt 'agent decides to proceed — the move is then requested' {

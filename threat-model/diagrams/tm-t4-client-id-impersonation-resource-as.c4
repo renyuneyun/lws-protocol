@@ -7,15 +7,19 @@
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
 //
-// Participant note (two distinct clients — BOTH stay in this view):
+// Participant / role note (two clients and the actors behind them — ALL stay):
 //   * `client-b` is the normal, legitimate Normal Client (Client B). It first
 //     performs its own ordinary token exchange and receives an access token
 //     for itself. That is the legitimate baseline, not part of the attack.
-//   * `malicious-client` (red, analysis-only) is Client A, the impostor that
-//     claims Client B's client_id at the token endpoint. In the R6 branch it
-//     obtains a proof of its own verified client identity before presenting
-//     the request claiming Client B; in the R7 branch it sends the unverified
-//     request directly.
+//     Client B is the client the legitimate user or client owner uses.
+//   * `attacker` (red) is the Illegitimate User / attacker principal driving
+//     the impersonation attempt against the Resource Authorization Server.
+//     It is not Client B and not the legitimate Client B owner.
+//   * `malicious-client` (red, analysis-only) is the attacker's own client,
+//     Client A, which claims Client B's client_id at the token endpoint. In
+//     the R6 branch it first obtains a proof of its own verified client
+//     identity, then presents that proof with its request claiming to be
+//     Client B. In the R7 branch it sends the unverified request directly.
 // Do not remove the normal client: it is the identity being impersonated.
 //
 // Causal note: R6 and R7 are alternative server-side outcomes after the two
@@ -28,12 +32,12 @@
 views {
   dynamic view tm-t4-client-id-impersonation-resource-as {
     title 'T4 — Client ID Impersonation at the Resource Authorization Server'
-    description 'Normal Client B performs its own token exchange and receives its own access token. Malicious Client A attempts to impersonate Client B at the token endpoint; there is no redirect, so the R5 redirect check does not apply. R6 (proposed Transfer) would have the User Authorization Server verify the client and issue a proof accompanying its request: in this illustrative working-R6 branch the proof identifies Client A, so the Resource AS rejects the Client B claim. R7 records that no verification mechanism is specified: in that branch the unverified request is not bound to Client A, and the Resource AS issues a token carrying Client B identity — the harmful outcome.'
+    description 'The legitimate Normal Client (Client B) performs its own token exchange and receives its own access token. An Illegitimate User / attacker, using its own Malicious Client (Client A), attempts to impersonate Client B at the token endpoint; there is no redirect, so the R5 redirect check does not apply. R6 (proposed Transfer) would have the User Authorization Server verify the client and issue a proof accompanying its request: in this illustrative working-R6 branch that proof identifies Client A, so the Resource AS rejects the Client B claim. R7 records that no verification mechanism is specified: in that branch the unverified request is not bound to Client A, and the Resource AS issues a token carrying Client B identity to the attacker (harmful outcome).'
     variant sequence
     client-b -[protocol]-> owner-context.lws-server.authorization-server 'token exchange as itself' {
       technology 'HTTPS'
       notes '''
-        **[spec]** lws10-oauth §authorization-token-exchange-request: a normal client presents its own valid authentication credential and the resource URI that produced the 401. This is the request shape from the specification's example, instantiated for the legitimate Client B exchanging its own credential.
+        **[spec]** lws10-oauth §authorization-token-exchange-request: a normal client presents its own valid authentication credential and the resource URI that produced the 401. This is the request shape from the specification's example, instantiated for the legitimate Client B exchanging its own credential. This is the normal baseline by the legitimate Client B.
       '''
     }
     owner-context.lws-server.authorization-server -[protocol]-> client-b '200 OK — own access token' {
@@ -46,8 +50,11 @@ views {
           "expires_in": 300
         }
         ```
-        **[assumption]** This is the legitimate baseline: Client B, using its own client identity, obtains a token for itself. After this baseline a separate Malicious Client (Client A) attempts impersonation; Client B's own exchange is neither replaced nor part of the attack, and its success neither causes nor enables Client A's request. It is shown first so that both the Normal Client and the Malicious Client remain visible in the view.
+        **[assumption]** This is the legitimate baseline: Client B, using its own client identity, obtains a token for itself. After this baseline a separate Malicious Client (Client A) driven by the attacker attempts impersonation; Client B's own exchange is neither replaced nor part of the attack, and its success neither causes nor enables Client A's request. It is shown first so that both the Normal Client and the Malicious Client remain visible in the view.
       '''
+    }
+    attacker -[attack]-> malicious-client 'drives impersonation as Client A' {
+      notes '**[assumption]** The attacker is an Illegitimate User / adversarial principal that is not authorised to act as or represent Client B. It uses its own client, `malicious-client` (Client A), to attempt the client-ID impersonation at the Resource Authorization Server. The attacker is distinct from the legitimate Client B and its Normal Client owner/operator; Client B\'s own baseline exchange above is unaffected. The attacker nevertheless poses as Client B and has no delegated authority from the legitimate Client B.'
     }
     alt 'client authentication at the token endpoint (R6 / R7)' {
       when 'R6 — proof from User AS (proposed Transfer; exchange illustrative)' {
@@ -76,7 +83,7 @@ views {
             subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid_token
             &client_proof=…  # illustrative placeholder, format unspecified (R6)
             ```
-            **[assumption]** The Malicious Client (Client A) presents the proof together with a request claiming Client B's identity. This is an attacker action: the claim is false. The request itself is the event that triggers the AS to check the proof.
+            **[assumption]** The Malicious Client (Client A), driven by the attacker, presents the proof together with a request claiming Client B's identity. This is an attacker action: the claim is false. The request itself is the event that triggers the AS to check the proof.
           '''
         }
         owner-context.lws-server.authorization-server -[protocol]-> idp-context.identity-provider 'verifies proof authenticity' {
@@ -94,7 +101,7 @@ views {
             ```http
             HTTP/1.1 401 Unauthorized
             ```
-            R6's residual transfer risk is recorded in T4's threat text: the Resource AS now trusts the User AS assertion and cannot independently detect a compromised or colluding User AS.
+            R6's residual transfer risk is recorded in T4's threat text: the Resource AS now trusts the User AS assertion and cannot independently detect a compromised or colluding User AS. In this branch the legitimate Client B's own token is untouched; the attacker's Client A is refused.
           '''
         }
       }
@@ -113,7 +120,7 @@ views {
             subject_token=eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...fiK51VwhsxJ-MR-YFiA
             subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid_token
             ```
-            **[assumption]** The client_id asserted by the Malicious Client (Client A) is that of Client B. The example request above is from the specification; it does not show a client_id parameter (client authentication is the missing mechanism, R7). This attacker request is the event that triggers the AS's handling below.
+            **[assumption]** The Malicious Client (Client A), driven by the attacker, asserts Client B's client_id to the token endpoint. The example request above is from the specification; it does not show a client_id parameter (client authentication is the missing mechanism, R7). This attacker request is the event that triggers the AS's handling below.
           '''
         }
         owner-context.lws-server.authorization-server -[open]-> owner-context.lws-server.authorization-server 'must verify client, no redirect' {
@@ -125,8 +132,7 @@ views {
         }
         owner-context.lws-server.authorization-server -[threat]-> malicious-client '200 OK — token for Client B' {
           notes '''
-            **[assumption]** This is reached when no client verification binds the request to Client A. The AS accepts the unverified claim to be Client B.
-
+            **[assumption]** This is reached when no client verification binds the request to Client A. The AS accepts the unverified claim to be Client B and returns the token to Client A (the attacker's client), which is the harm: the attacker now holds an access token carrying the legitimate Client B's identity.
             **[spec]** lws10-oauth §authorization-token-exchange-response — example success response:
             ```json
             {
@@ -135,7 +141,7 @@ views {
               "expires_in": 300
             }
             ```
-            The token then carries the identity of Client B, giving Client A authorization it should not have. This red solid edge is the harmful outcome of the R7 branch, not an additional request.
+            The token then carries the identity of Client B, giving the attacker (through Client A) authorization it should not have. This red solid edge is the harmful outcome of the R7 branch, not an additional request. The legitimate Client B is not the recipient of this token.
           '''
         }
       }

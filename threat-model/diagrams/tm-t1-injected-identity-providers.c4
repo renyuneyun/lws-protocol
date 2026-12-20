@@ -7,45 +7,86 @@
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
 //
-// Participant note (two distinct clients — BOTH stay in this view):
-//   * `rogue-issuer` is titled Malicious Issuer, matching T1's wording "a malicious
-//     *issuer* it controls". `rogue-issuer` is only its LikeC4 identifier (kept
-//     stable so existing references continue to resolve); `rogue.example` in the
-//     illustrative JSON is only a placeholder hostname.
-//   * `malicious-client` (red, analysis-only) is the Malicious Client: the
-//     Client of the threat text that has write permission on the User CID
-//     Document and injects an issuer it controls. Every attack step comes
-//     from it or from the Malicious Issuer it controls.
-//   * `app-context.lws-client` (P3) is the Normal Client: the ordinary LWS
-//     Client that complies with the protocol and is not the tampering party.
-//     It is the victim of the injected designation: its F3 read obtains the
-//     tampered CID Document and sends it to the Malicious Issuer for a credential
-//     (F4); it then follows the normal token flow — presents that credential
-//     to the AS in token exchange (F8), receives an access token, and uses it
-//     at the RS (F14). The AS's F5 read of the CID Document happens because
-//     it must validate the credential received in F8; the RS validates the
-//     AS-issued access token with the AS keys, not by reading the CID Document.
-//     The Normal Client's protocol steps are blue; the final acceptance is a
-//     red harmful outcome, not an attacker action by the Normal Client.
+// Participant / role note (extended 2026-12-19; see README "Who is who"):
+//   * `legitimate-user` (neutral analysis-only person, representing E1 User)
+//     is the legitimate User / CID owner whose CID Document and access rights
+//     are at stake. The User is induced to use the
+//     Malicious Client and authorises its ordinary protocol interactions.
+//   * `malicious-client` (red) is the risky Malicious Client that the
+//     legitimate User is tricked into using. It uses its granted access to
+//     write the User's CID Document and inject the Malicious Issuer it
+//     controls. It is not the legitimate User's Normal Client and not the
+//     attacker's own client.
+//   * `attacker` (red, Illegitimate User / Attacker) is the malicious end user
+//     who induces the legitimate User to use the Malicious Client (social
+//     engineering / lure: an assumption), controls the Malicious Issuer, and
+//     then — using its OWN client, `attacker-client` — obtains a credential
+//     from the Malicious Issuer and accesses resources as the legitimate
+//     User.
+//   * `attacker-client` (red) is the Illegal User's / attacker's own client.
+//     It runs F4 against the Malicious Issuer, F8 token exchange and F14
+//     resource access. It never holds the legitimate User's password or the
+//     User's ordinary session; it benefits from the forged designation in
+//     the CID Document and from the AS/RS trusting it.
+//   * `app-context.lws-client` (blue, P3) is retained as the Ordinary LWS
+//     Client / Normal Client (a genuine protocol client). The legitimate
+//     User would normally use it; the lived attack path in this diagram is
+//     carried out through the Malicious Client (the risky client) and the
+//     Attacker Client. It stays visible as the legitimate baseline so the
+//     normal architecture role is not replaced; its normal path is not the
+//     attack path.
+//   * `rogue-issuer` is displayed as Malicious Issuer (T1 wording "a malicious
+//     *issuer* it controls"); `rogue-issuer` is only its LikeC4 id and
+//     `rogue.example` is only a placeholder host in illustrative JSON.
 //
-// Grounding note: T1's threat text is authentication-suite agnostic ("issuer").
-// The concrete document shape used here is the OpenID Connect suite, whose CID
-// Document example carries an OpenIdProvider service entry; the self-issued
-// suite instead carries verification methods/public keys in the CID Document.
-// See the audit record for this distinction.
-
+// Story the diagram must make readable:
+//   1. legitimate User (legitimate-user, E1) is tricked into using the Malicious Client (risk
+//      starts with the legitimate User's decision; the client is the risky
+//      one); it acts within the User's authorisation;
+//   2. the Malicious Client edits the CID Document (R1/R2 block this in the
+//      protected branch) and injects the Malicious Issuer;
+//   3. the attacker (Illegitimate User) uses its own Attacker Client to ask
+//      the Malicious Issuer for a credential claiming the legitimate User
+//      (F4); the Issuer returns a forged credential;
+//   4. the Attacker Client exchanges it at the AS (F8); the AS validates by
+//      reading the tampered CID Document (F5), gets the Malicious Issuer's
+//      signing key (F6), and (if the designation is trusted) issues an access
+//      token whose subject is the legitimate User;
+//   5. the Attacker Client presents that token to the RS (F14); the RS
+//      validates it with the AS `jwks_uri` keys and allows any resource the
+//      legitimate User is authorised for — the harm (red solid).
+// The legitimate User's credentials are not stolen: their *authorisation* is
+// abused through the attacker-controlled issuer designation.
+//
+// Grounding note: T1 is authentication-suite agnostic ("issuer"). The
+// concrete CID document shape used here is the OpenID Connect suite
+// (`service` with `serviceEndpoint`), while the self-issued suite carries
+// verification methods/public keys; see notes and the audit record.
 views {
   dynamic view tm-t1-injected-identity-providers {
     title 'T1 — Injected Identity Providers'
-    description 'A Malicious Client with write permission on the User CID Document replaces the designated issuer with a Malicious Issuer it controls. A Normal Client reads the tampered document (F3), is misdirected to the Malicious Issuer for its credential (F4), and unknowingly submits the forged credential to the Authorization Server in token exchange (F8). The AS validates the presented credential and reads the same tampered CID Document (F5, F6); it issues an access token for the User because it now resolves the designated issuer to the Malicious Issuer. The Normal Client presents that access token to the Resource Server (F14), which accepts it as the User. R1 (access control on the CID Document) and R2 (host the CID Document outside LWS) aim to prevent the initial tampering.'
+    description 'The legitimate User (legitimate-user, E1 User and CID owner) is induced to use a Malicious Client. That risky client, acting within the User authorisation, tampers with the User CID Document and injects a Malicious Issuer controlled by the attacker (an Illegitimate User). The attacker then uses its own Attacker Client — not the legitimate Normal Client — to request a credential from the Malicious Issuer, exchange it for an access token at the Authorization Server, and present that token to the Resource Server. The AS trusts the tampered designation and validates the forged credential (reading the CID Document and the Malicious Issuer signing key); the RS validates the AS-issued token with the AS signing keys and grants resources as the legitimate User. R1 (access control on the CID Document) and R2 (external CID Document) aim to block the tampering step.'
     variant sequence
+    attacker -[attack]-> legitimate-user 'lures User to Malicious Client' {
+      notes '''
+        **[assumption]** The attack starts with the legitimate User (`legitimate-user`, representing E1 User in the threat-model architecture; the CID owner) being induced to use the Malicious Client instead of the Normal Client — for example via a lure, social engineering, a compromised distribution, or a malicious application. This is the risk-client situation: the legitimate User is *not* malicious, but is tricked into using a client that is risky. The diagram draws the user-selection step as the attacker luring the legitimate User to the Malicious Client; the lure mechanism itself is outside the LWS protocol and is assumed (no phishing or social-engineering mechanics are specified by the WG).
+      '''
+    }
+    legitimate-user -[protocol]-> malicious-client 'uses Malicious Client (F13)' {
+      technology 'User interaction'
+      notes '''
+        **[spec]** F13: the legitimate User (represented by `legitimate-user`; E1, identified by their CID Document) interacts with an LWS Client to access and manage Storage Resources on their behalf (threat-model architecture Dictionary, F13). The diagram uses the neutral `legitimate-user` person actor instead of the core generic `agent` actor so the legitimate User is visibly separate from the adversaries. The User authorises this LWS Client — here the Malicious Client that the User was induced to use — and its normal protocol requests happen under the User's direction.
+
+        **[assumption]** The legitimate User intended to be represented by the client they chose; the risk is that the chosen client is a Malicious Client, not a Normal Client. The User is a neutral party and a CID owner. Through this client the User's authorisation (including the permission that client has to modify the CID Document) is exercised in the next steps. The Malicious Client does not have to steal the User's password or User AS authentication credential to perform F3/F4/F8/F14: it makes the legitimate protocol requests, and the malicious designation makes the AS accept a forged issuer.
+      '''
+    }
     alt 'CID Document write outcome (tampering path vs R1 / R2)' {
       when 'write permitted — Malicious Issuer injected' {
         malicious-client -[attack]-> cid-context.controlled-identifier 'writes User CID Document' {
           notes '''
-            **[assumption]** the Malicious Client holds write access to the CID Document, which is a storage resource in this model. The Malicious Client is a separate participant from the Normal Client that reads the document later. Under R1 that permission is supposed to be limited to trustworthy clients.
+            **[assumption]** The legitimate User has been induced to use the Malicious Client, and that risky client has write permission on the User CID Document (a Storage Resource in this model). The Malicious Client can modify the CID Document within the access granted to it. Under R1 that permission is supposed to be limited to trustworthy Clients. This is the "client can edit the User's CID Document" step from T1's threat text: "The Client may tamper the User's CID Document, given it has right permissions."
 
-            **[spec]** genuine CID Document shape from the Controlled Identifier Document example for the OpenID Connect authentication suite (lws10-authn-openid §Authentication Credential Validation):
+            **[spec]** Genuine CID Document shape from the Controlled Identifier Document example for the OpenID Connect authentication suite (lws10-authn-openid §Authentication Credential Validation):
             ```json
             {
               "@context": ["https://www.w3.org/ns/cid/v1"],
@@ -56,12 +97,12 @@ views {
               }]
             }
             ```
-            **[R1]** access control protection: only trustworthy clients may modify the CID Document.
+            **[R1]** access control protection: only trustworthy Clients may modify the CID Document. The risk is that the legitimate User selected a Malicious Client and the access-control model allowed that client to modify the CID Document.
           '''
         }
         malicious-client -[attack]-> cid-context.controlled-identifier 'injects Malicious Issuer' {
           notes '''
-            **[assumption]** T1's generic story is to inject a "malicious *issuer*" that the Client itself controls. It is illustrated here with the OpenID Connect suite, where the CID Document locates the OpenIdProvider by a `service` entry. The tampered document replaces the User-chosen endpoint with the attacker-controlled one. The invented `https://rogue.example/issuer` is only a placeholder URI; the type and context are from the specification example:
+            **[assumption]** T1's generic story is to inject a "malicious *issuer*" that the Client itself controls: the Malicious Client replaces the User-chosen issuer designation with an issuer the attacker controls (the Malicious Issuer). It is illustrated here with the OpenID Connect suite, where the CID Document locates the OpenIdProvider by a `service` entry. The tampered document replaces the User-chosen endpoint with the attacker-controlled one. The invented `https://rogue.example/issuer` is only a placeholder URI; the type and context are from the specification example:
             ```json
             {
               "@context": ["https://www.w3.org/ns/cid/v1"],
@@ -72,15 +113,20 @@ views {
               }]
             }
             ```
-            The self-issued authentication suite (lws10-authn-ssi-cid §Authentication Credential Validation) uses a different CID Document shape: verification methods whose `publicKeyJwk` lets a verifier check a signature. Tampering there means substituting attacker-controlled verification material; that example has no separate `issuer` member either. The injected designation is an assumption of T1, not a JSON member defined by the specifications.
+            The self-issued authentication suite (lws10-authn-ssi-cid §Authentication Credential Validation) uses a different CID Document shape: verification methods whose `publicKeyJwk` lets a verifier check a signature. Tampering there means substituting attacker-controlled verification material; that example has no separate `issuer` member either. The injected designation is an assumption of T1, not a JSON member defined by the specifications. The Malicious Client is the risky client the legitimate User was induced to use; the attacker controls the issuer it injects.
+          '''
+        }
+        rogue-issuer -[attack]-> cid-context.controlled-identifier 'now designated in tampered CID' {
+          notes '''
+            The tampered CID Document designates the Malicious Issuer as the service that handles authentication. The red dashed edge records the attacker's control of the designation after the write: the AS and the Attacker Client rely on this forged designation in the following steps.
           '''
         }
         app-context.lws-client -[protocol]-> cid-context.controlled-identifier 'discovers AuthN service (F3)' {
           technology 'HTTPS'
           notes '''
-            **[spec]** F3 in the threat-model architecture flow (threat-model Data Flow Description and Dictionary): the LWS Client (Normal Client) reads the User CID Document to discover the identity provider / authentication service. This is an ordinary protocol step by the Normal Client, not an attacker action.
+            **[spec]** F3 in the threat-model architecture flow (threat-model Data Flow Description and Dictionary): an LWS Client (the Normal Client, P3) reads the User CID Document to discover the User Authorization Service / identity provider. The read is made by the Normal Client as an ordinary protocol step.
 
-            **[assumption]** this F3 read happens after the Malicious Client has tampered with the document. Nothing in the document tells the client that the provider endpoint was replaced; it reads what is now stored.
+            **[assumption]** This is the legitimate baseline: a compliant Normal Client reads the User CID Document. After the Malicious Client (selected by the User under the attacker's lure) has written it, the document the Normal Client would read is already tampered. The Normal Client is not the attacking client; it is kept visible to show that the ordinary LWS Client role remains part of the architecture. The attack path continues through the attacker's own client below, not through this normal read.
           '''
         }
         cid-context.controlled-identifier -[protocol]-> app-context.lws-client '200 OK — tampered CID Document' {
@@ -96,20 +142,25 @@ views {
               }]
             }
             ```
-            **[assumption]** the Normal Client follows the document it received: the discovered issuer is the Malicious Issuer. This response is caused by the client's F3 request; it is not evidence that every party should trust the designation.
+            **[assumption]** The Normal Client follows the document it received: the discovered issuer is the Malicious Issuer. However, this Normal Client's read is not what grants the attacker access: the actual harmful path uses the attacker's own Attacker Client in the steps below. The tampered CID Document is the common condition that makes both the attacker's credential request (F4 to the Malicious Issuer) and the AS's trust decision (F5/F6) succeed.
           '''
         }
-        app-context.lws-client -[protocol]-> rogue-issuer 'requests credential (F4)' {
+        attacker -[attack]-> attacker-client 'uses own Attacker Client' {
+          notes '''
+            **[assumption]** After the legitimate User has been tricked into using the Malicious Client and the CID Document has been changed to designate the Malicious Issuer, the attacker — an illegitimate user — switches to its OWN client process, `attacker-client`, to exploit that change. The attacker is a distinct person/principal from the Malicious Client process it used or controlled earlier, and from the legitimate User's Normal Client. The attacker has no consent or delegated authority from the legitimate User; it exploits the forged designation that the legitimate User's authorisation enabled.
+          '''
+        }
+        attacker-client -[attack]-> rogue-issuer 'requests forged credential (F4)' {
           technology 'HTTPS'
           notes '''
-            **[spec]** F4 in the threat-model flow: the LWS Client requests an authentication credential from the identity provider it discovered (threat-model Data Flow Description; lws10-oauth §authentication). The lws10-authn-openid suite is an example of how such a credential is issued.
+            **[spec]** F4 in the threat model: an LWS Client requests an authentication credential from the identity provider / User Authorization Server it discovered in the User CID Document (threat-model Data Flow Description and Dictionary).
 
-            **[assumption]** the Normal Client follows the tampered CID Document it just read and sends its F4 request to the Malicious Issuer (`https://rogue.example/issuer`, a placeholder URI) instead of the User's chosen issuer. This legitimate protocol step is misdirected by the tampered document; the forged credential returned next is the Malicious Issuer's action.
+            **[assumption]** The Attacker Client (the attacker's own client) now follows the tampered designation. Because the CID Document points at the Malicious Issuer, the attacker's F4 request goes to the Malicious Issuer instead of the legitimate User's chosen issuer. This is an attacker action (red dashed): the attacker is an illegitimate User using its own client to obtain a credential claiming the legitimate User. The legitimate User's own Normal Client is not driving this request.
           '''
         }
-        rogue-issuer -[attack]-> app-context.lws-client 'issues forged credentials' {
+        rogue-issuer -[attack]-> attacker-client 'issues forged credential' {
           notes '''
-            **[assumption]** the Malicious Issuer answers the Normal Client's F4 request with an authentication credential claiming the User. The credential is signed by the Malicious Issuer, not by the User's chosen issuer. Illustrative claims based on the ID Token example (lws10-authn-openid §Authentication Credential Serialization), with the injected issuer:
+            **[assumption]** The Malicious Issuer answers the Attacker Client's F4 request with a forged authentication credential claiming the legitimate User. The credential is signed by the attacker-controlled Malicious Issuer, not by the legitimate User's chosen issuer. Illustrative claims based on the ID Token example (lws10-authn-openid §Authentication Credential Serialization), with the injected issuer as `iss`:
             ```json
             {
               "sub": "https://id.example/end-user",
@@ -120,38 +171,38 @@ views {
               "exp": 1761313900
             }
             ```
-            The Normal Client is the unwitting recipient; it does not know that the issuer was injected. The forgery is the Malicious Issuer's action.
+            The Attacker Client is the attacker's controlled recipient. The Malicious Issuer is the issuer the Malicious Client (the risky client used by the legitimate User) injected; the legitimate User does not know this is happening. This forged credential is the attacker's entry ticket: it names the User as subject but is signed by an issuer the attacker controls.
           '''
         }
-        app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'exchanges forged credential (F8)' {
+        attacker-client -[attack]-> owner-context.lws-server.authorization-server 'exchanges forged credential (F8)' {
           technology 'HTTPS'
           notes '''
-            **[spec]** F8: the LWS Client presents its authentication credential to the Resource Authorization Server in exchange for an access token. lws10-oauth §authorization-token-exchange-request requires token exchange at the token endpoint, with the requested `resource` and the presented `subject_token`. Request shape from the non-normative example:
+            **[spec]** F8: the LWS Client presents its authentication credential to the Resource Authorization Server in exchange for an access token (threat-model architecture Dictionary). lws10-oauth §authorization-token-exchange-request requires token exchange at the token endpoint, with the `resource` being the requested URI, and the presented authentication credential as `subject_token`. Request shape from the non-normative example:
             ```http
             POST /token HTTP/1.1
             Host: authorization.example
             Content-Type: application/x-www-form-urlencoded
 
             grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
-            &resource=https%3A%2F%2Fstorage.example%2Fstorage_1%2Fphotos%2Fimg.jpg
-            &subject_token=eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...fiK51VwhsxJ-MR-YFiA
-            &subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid_token
+            resource=https%3A%2F%2Fstorage.example%2Fstorage_1%2Fphotos%2Fimg.jpg
+            subject_token=eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...fiK51VwhsxJ-MR-YFiA
+            subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid_token
             ```
-            The placeholder `subject_token` above stands for the forged authentication credential the Normal Client received in F4.
+            The placeholder `subject_token` stands for the forged authentication credential the Attacker Client received from the Malicious Issuer in F4.
 
-            **[assumption]** this is the Normal Client acting as it normally would with the credential it was given. It is the request that triggers the Authorization Server's validation below; the AS does not fetch the CID Document before receiving this request.
+            **[assumption]** This request is made by the Attacker Client (the attacker's own client), not by the legitimate User's Normal Client. The attacker presents a credential that claims the legitimate User as subject. This is an attacker action (red dashed). It triggers the AS to validate the token; the AS has no legitimate User present here and does not fetch the CID Document before receiving this request.
           '''
         }
         owner-context.lws-server.authorization-server -[protocol]-> cid-context.controlled-identifier 'F5 reads CID Document' {
           technology 'HTTPS'
           notes '''
-            **[spec]** lws10-oauth §authorization-token-exchange-request: "Before returning an access token to the client, the authorization server MUST successfully validate all presented tokens." The F8 token exchange presents the authentication credential as `subject_token`, so the AS now validates it.
+            **[spec]** lws10-oauth §authorization-token-exchange-request: "Before returning an access token to the client, the authorization server MUST successfully validate all presented tokens." The F8 token exchange presents the forged authentication credential as `subject_token`, so the AS now validates it.
 
             **[spec]** lws10-authn-openid §Authentication Credential Validation: absent a pre-existing trust relationship, the validator MUST dereference the `sub` claim of the authentication credential. The result MUST be a valid CID Document whose `id` equals the subject. The verifier MUST use that document to locate a service object whose `serviceEndpoint` equals the credential's `iss` and whose type is `https://www.w3.org/ns/lws#OpenIdProvider`. Architecture flow F5 is the AS reading the User CID Document to discover the User Authorization Server / identity provider.
             ```
             GET https://id.example/end-user HTTP/1.1
             ```
-            The AS makes this F5 read while handling the F8 request. It is neither autonomous nor caused by the Normal Client's earlier F3 read.
+            The AS makes this F5 read while handling the attacker's F8 request. It is neither autonomous nor caused by the Normal Client's baseline F3 read above.
           '''
         }
         cid-context.controlled-identifier -[protocol]-> owner-context.lws-server.authorization-server '200 OK — tampered CID Document' {
@@ -167,7 +218,7 @@ views {
               }]
             }
             ```
-            **[assumption]** the AS has no pre-existing trusted issuer for this User that would override the document. It therefore resolves the credential's `iss` to the Malicious Issuer designated in the tampered CID Document. The AS is a relying party misled by the tampered designation, not a participant in the attack.
+            **[assumption]** The AS has no pre-existing trusted issuer for this User that would override the document. It therefore resolves the forged credential's `iss` to the Malicious Issuer designated in the tampered CID Document. The AS is a relying party misled by the tampered designation; it is not an attacker and does not know that the F8 requester is an Attacker Client rather than the legitimate User's Normal Client. This is where the legitimate User's authorisation is about to be issued to the wrong principal.
           '''
         }
         owner-context.lws-server.authorization-server -[protocol]-> rogue-issuer 'fetches signing key (F6)' {
@@ -175,17 +226,17 @@ views {
           notes '''
             **[spec]** lws10-authn-openid §Authentication Credential Validation: after locating the OpenIdProvider service in the subject's CID Document, the verifier MUST perform OpenID Connect Discovery to locate the public JWK used to sign the authentication credential, and MUST validate the JWT according to OpenID Connect Core §3.1.3.7. Architecture flow F6 is the AS fetching the public verification method from the identity provider.
 
-            This key fetch is only for the credential received in F8 and is triggered by the AS's F5 read. The diagram simplifies OIDC Discovery to a single key fetch from the designated provider. Under the self-issued suite the verification method would be taken from the CID Document itself instead.
+            This key fetch is for the forged credential received from the attacker in F8 and is triggered by the AS's F5 read. The AS asks the Malicious Issuer (designated in the tampered CID Document) for its public key. The diagram simplifies OIDC Discovery to a single key fetch from the designated provider. Under the self-issued suite the verification method would be taken from the CID Document itself instead.
           '''
         }
         rogue-issuer -[attack]-> owner-context.lws-server.authorization-server 'returns attacker signing key' {
           notes '''
-            **[spec]** the verifier uses the signing key it discovers for the designated provider to validate the credential's signature (lws10-authn-openid §Authentication Credential Validation; lws10-authn-ssi-cid §Authentication Credential Validation uses the selected verification method from the CID Document).
+            **[spec]** The verifier uses the signing key it discovers for the designated provider to validate the credential's signature (lws10-authn-openid §Authentication Credential Validation; lws10-authn-ssi-cid §Authentication Credential Validation uses the selected verification method from the CID Document).
 
-            **[assumption]** the Malicious Issuer answers the AS's discovery fetch with the public key corresponding to the private key it used to sign the forged credential. The signature therefore verifies. This is not a cryptographic break; the trust anchor — the designation in the CID Document — is under the attacker's control. The Normal Client never sees this exchange. This response is drawn red dashed because it is the Malicious Issuer's return of its own key, not an act by an honest issuer.
+            **[assumption]** The Malicious Issuer answers the AS's discovery fetch with the public key matching the private key it used to sign the forged credential. The signature therefore verifies. This is not a cryptographic break: the trust anchor — the designation in the CID Document — is under the attacker's control. This response is drawn red dashed because it is the Malicious Issuer returning its own key, not an act by an honest issuer or by the legitimate User's Normal Client. The Normal Client never sees this exchange.
           '''
         }
-        owner-context.lws-server.authorization-server -[protocol]-> app-context.lws-client '200 OK — access token for User' {
+        owner-context.lws-server.authorization-server -[protocol]-> attacker-client '200 OK — access token for User' {
           notes '''
             **[spec]** lws10-oauth §authorization-token-exchange-response: after successful validation of the presented token, the AS returns an access token. Example response:
             ```json
@@ -207,30 +258,30 @@ views {
               "jti": "550e8400-e29b-41d4-a716-446655440000"
             }
             ```
-            **[spec]** the access token's `sub` identifies the agent on whose behalf the operation is performed (lws10-oauth §authorization-token-exchange-response claims); `iss` is the AS URI and `aud` a single realm URI.
-            **[assumption]** this is a response to the F8 exchange, not a new unsolicited message. Because the AS trusted the tampered designation, its validation succeeds for the forged credential and the AS issues a token for the claimed User subject (`sub` = the User/agent identifier from the forged authentication credential). This is the first authorization consequence: the credential presented in F8 was forged, while the bearer token returned here is a real AS-issued access token.
+            **[spec]** The access token's `sub` identifies the agent on whose behalf the operation is performed (lws10-oauth §authorization-token-exchange-response claims); `iss` is the AS URI and `aud` a single realm URI.
+            **[assumption]** This `200 OK` is sent to the Attacker Client that made the F8 exchange. Because the AS trusted the tampered designation, its validation succeeds for the forged credential and the AS issues a real AS-issued access token for the claimed User subject (`sub` = the legitimate User/agent identifier from the forged credential). The AS does not know the requesting client is an attacker's own client. This is the first authorization consequence: the credential presented in F8 was forged by the Malicious Issuer, while the bearer token returned here is a real AS-issued token that the RS will accept.
           '''
         }
-        app-context.lws-client -[protocol]-> owner-context.lws-server.resource-server 'presents access token (F14)' {
+        attacker-client -[attack]-> owner-context.lws-server.resource-server 'presents access token (F14)' {
           technology 'HTTPS'
           notes '''
-            **[spec]** F14: the LWS Client uses its access token to access Storage Resources on behalf of the User. lws10-oauth §authorization-token-validation-presentation: a client MUST present an access token to a resource server using the Authorization header.
+            **[spec]** F14: the LWS Client uses its access token to read or write Storage Resources in the LWS Storage on behalf of the User. lws10-oauth §authorization-token-validation-presentation: a client MUST present an access token to a resource server using the Authorization header.
             ```http
             GET /storage_1/photos/img.jpg HTTP/1.1
             Host: storage.example
             Authorization: Bearer eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...DeWt4QuZXso
             ```
-            **[assumption]** the Normal Client now presents the access token issued by the AS in the previous step. It is not presenting its authentication credential to a relying party as a final message; the earlier F8 exchange was the request that led to the AS's validation. The Normal Client still does not know the designation was tampered with.
+            **[assumption]** The Attacker Client now presents the access token the AS issued for the legitimate User to the Resource Server. This is an attacker action (red dashed), not a request by the legitimate User. The legitimate User's Normal Client is not presenting anything here. Having a token whose subject is the legitimate User, the attacker can use it for any resource the User is authorised to access (subject to the AS-issued realm/audience and RS policy).
           '''
         }
         owner-context.lws-server.resource-server -[protocol]-> owner-context.lws-server.resource-server 'validates access token' {
           notes '''
             **[spec]** lws10-oauth §authorization-token-validation-verification: on receiving the F14 request, the resource server MUST validate the access token by verifying the JWT signature with the authorization server's public key retrieved from `jwks_uri` in the authorization server metadata, checking that `iss` matches the expected AS identifier, that `aud` includes the realm URI of the target resource, and temporal claims (`exp`, `nbf`, `iat`).
 
-            This is an internal action of the RS caused by the Normal Client's F14 presentation. **The RS does not read the CID Document to validate this access token.** The relevant trust is in the Authorization Server, which was misled by the tampered CID Document when validating the authentication credential. With a cryptographically valid AS-issued token for the User and the appropriate realm/audience, the RS accepts the token and applies its authorization policy to this request.
+            This is an internal action of the RS caused by the Attacker Client's F14 presentation. **The RS does not read the CID Document to validate this access token.** The RS trusts the Authorization Server, which was misled by the tampered CID Document when validating the forged authentication credential. With a cryptographically valid AS-issued access token for the legitimate User and the appropriate realm/audience, the RS accepts the token and applies its authorization policy to the attacker's request.
           '''
         }
-        owner-context.lws-server.resource-server -[threat]-> app-context.lws-client '200 OK — resources as User' {
+        owner-context.lws-server.resource-server -[threat]-> attacker-client '200 OK — resources as User' {
           notes '''
             **[spec]** lws10-oauth §authorization-token-validation-verification: the resource server applies its authorization policy to a validly presented access token; if allowed it serves the request.
             ```http
@@ -238,16 +289,16 @@ views {
 
             { "…": "User resource contents" }
             ```
-            **[assumption]** the RS accepts the AS-issued token as the User and returns resources as the User. User impersonation is complete. This red solid edge is the harmful outcome, not an attacker request: the Normal Client is the unwitting carrier of a genuine access token obtained through the tampered trust designation, while the Malicious Client tampered with the CID Document and the Malicious Issuer forged the initial credential.
+            **[assumption]** The RS accepts the AS-issued token as the legitimate User and returns resources to the Attacker Client as the User. User impersonation is complete: the attacker (an illegitimate User) using its own Attacker Client can access resources the legitimate User is authorised for. This red solid edge is the harmful outcome returned to the attacker, not a request by the legitimate User or the Normal Client. The legitimate User was tricked into using the Malicious Client, which tampered the CID Document and injected the Malicious Issuer; the Malicious Issuer forged the credential; the Attacker Client presents it; the trusting AS and RS complete the harm. The legitimate User is a victim and has not given the attacker any password or session.
           '''
         }
       }
       when 'R1 / R2 block the write' {
         malicious-client -[check]-> cid-context.controlled-identifier 'LWS write blocked (R1 / R2)' {
           notes '''
-            **[R1]** access control on the CID Document: only trustworthy clients may modify it. The Malicious Client's LWS write is rejected in this branch, so the genuine designation remains.
-            **[R2]** external CID Document: serve it outside LWS Storage so the LWS Client cannot modify it through the LWS protocol. Protection then depends on the external service and on non-LWS access; that service is outside this threat's trust boundary.
-            Result: the tampered document is never served. The Normal Client's F3 read, if made, obtains the genuine designation, and the forged-credential / AS-acceptance path above does not start. R1's residual exposure (a client legitimately granted some write access) and R2's residual path (a client using another protocol) are recorded in T1's threat text.
+            **[R1]** access control on the CID Document: only trustworthy Clients may modify it. The Malicious Client that the legitimate User was induced to use may still be selected, but its LWS write is rejected in this branch, so the genuine designation remains. The threat text's residual risks (a Client legitimately granted some write access, or access via a non-LWS protocol) are recorded in T1.
+            **[R2]** external CID Document: serve it outside LWS Storage so the risky LWS Client cannot modify it through the LWS protocol. Protection then depends on the external service and on non-LWS access; that service is outside this threat's trust boundary. R2 does not prevent a client that can reach the external document by other means, as T1's remaining-threat text notes.
+            Result: the tampered document is never served. The legitimate User's chosen designation stays in force, the Malicious Issuer is never designated, the attacker's Attacker Client cannot obtain a forged credential from it through the tampered path, and the AS/RS access-as-User path above does not start.
           '''
         }
       }

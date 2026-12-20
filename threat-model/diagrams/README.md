@@ -36,7 +36,7 @@ live preview.
 | File | Role |
 | --- | --- |
 | `likec4.config.json` | Defines the `lws-threat-model` project and pulls in the shared architecture model from `../../lws10-core/diagrams` via `include.paths`. |
-| `threat-actors.c4` | Analysis-only participants (Attacker, Malicious Client, Normal Client (Client B), Malicious Issuer, Token Holder, Unauthorized Agent, Subscriber, Abusive Subscriber, Identifier Reader, Untrusted Authorization Server, Malicious Resource Server). They are not part of the LWS architecture and appear only in these views. |
+| `threat-actors.c4` | Analysis-only participants: **Legitimate User** (neutral), **Illegitimate User / Attacker** (red), **Attacker Client** (red), **Malicious Client** (red; also the risky client in T1/T2), **Normal Client (Client B)**, **Malicious Issuer**, Token Holder, Unauthorized Agent, Subscriber, Abusive Subscriber, Identifier Reader, Untrusted Authorization Server, Malicious Resource Server. They are not part of the LWS architecture and appear only in these views. |
 | `tm-t<n>-*.c4` | One dynamic view per threat, named `tm-t<n>-…`, so it can be referenced from the threat entry or a review comment. |
 
 The core model (`lws10-core/diagrams/lws10-core.c4`) is unchanged and remains
@@ -48,17 +48,17 @@ different LikeC4 project, references to core elements use their full FQN, e.g.
 
 | Threat | Severity | Elements (from threat) | View id | Steps |
 | --- | --- | --- | --- | --- |
-| T1 Injected Identity Providers | High | P1, C2, C3, C4 | `tm-t1-injected-identity-providers` | 16 |
-| T2 Impersonation through Credentials | High | P3, P4, P5 | `tm-t2-impersonation-through-credentials` | 9 |
-| T3 Client ID Impersonation (User AS) | Medium | P3, P2 | `tm-t3-client-id-impersonation-user-as` | 7 |
-| T4 Client ID Impersonation (Resource AS) | Critical | P2, P3, P5 | `tm-t4-client-id-impersonation-resource-as` | 11 |
-| T5 Access Token Replay | High | P4, P5, C4, F8, F14 | `tm-t5-access-token-replay` | 6 |
+| T1 Injected Identity Providers | High | P1, C2, C3, C4 | `tm-t1-injected-identity-providers` | 20 |
+| T2 Impersonation through Credentials | High | P3, P4, P5 | `tm-t2-impersonation-through-credentials` | 10 |
+| T3 Client ID Impersonation (User AS) | Medium | P3, P2 | `tm-t3-client-id-impersonation-user-as` | 8 |
+| T4 Client ID Impersonation (Resource AS) | Critical | P2, P3, P5 | `tm-t4-client-id-impersonation-resource-as` | 12 |
+| T5 Access Token Replay | High | P4, P5, C4, F8, F14 | `tm-t5-access-token-replay` | 7 |
 | T6 Subscription Abuse | Medium | P4, C4 | `tm-t6-subscription-abuse` | 5 |
-| T7 Privilege Combination on Move | Medium | P4, C4, F14 | `tm-t7-privilege-combination-on-move` | 7 |
+| T7 Privilege Combination on Move | Medium | P4, C4, F14 | `tm-t7-privilege-combination-on-move` | 8 |
 | T8 Change of Applicable Policy | Medium | P1, P3, C4, F14 | `tm-t8-change-of-applicable-policy` | 8 |
 | T9 Redirect Disclosure | Low | P4, C4 | `tm-t9-redirect-disclosure` | 4 |
 | T10 Retained Identifier Disclosure | Low | P1, C4 | `tm-t10-retained-identifier-disclosure` | 9 |
-| T11 Untrusted Discovery Metadata | High | P3, P2, P4, P5, F3, F5 | `tm-t11-untrusted-discovery-metadata` | 15 |
+| T11 Untrusted Discovery Metadata | High | P3, P2, P4, P5, F3, F5 | `tm-t11-untrusted-discovery-metadata` | 16 |
 | T12 Notification Activity Tracking | Low | P3, P4, C4 | `tm-t12-notification-activity-tracking` | 7 |
 
 Severity is this document's analysis (see `../index.html` Risk Summary), not a
@@ -70,46 +70,11 @@ Read each view together with `sources/lws-tm-review-20261205/sequence-causal-aud
 (the 2026-12-19 sequencing audit): it records, per view, what was wrong with the
 earlier step order, the spec anchor, and what was changed or deliberately kept.
 
-- **T1** shows the Normal Client (`app-context.lws-client`, P3) and the red
-  `malicious-client` together. The normal client reads the tampered CID
-  Document (F3), requests a credential from the Malicious Issuer (F4), and
-  unknowingly receives forged credentials. It then **acts on what it received**:
-  presents that credential in token exchange (F8). Only as part of handling
-  F8 does the AS read the tampered CID Document (F5), fetch the signing key
-  (F6), validate, and return an access token. The normal client then presents
-  the **access token** at the RS (F14); the RS validates it using the AS
-  `jwks_uri` keys and returns resources as the User (harm). The RS does **not**
-  read the CID Document. R1/R2 are an alternative outcome of the malicious
-  write: the LWS write is blocked and the tampered path does not start.
-- **T2** is the deliberate exception in which the offending party is P3 itself:
-  the threat text names the LWS Client as potentially untrusted, so the same
-  P3 is used for its benign and offending steps. The agent's interaction (F13)
-  triggers the client's credential and token requests; IdP and AS respond to
-  those requests; the RS responds to the client's presentation. No autonomous
-  server step.
-- **T3** shows the legitimate `client-b` and the impostor `malicious-client`.
-  R5 is triggered by Client A's request. Three alternatives: R5 holds (AS reads
-  Client CID Document, compares, responds to Client B's registered trusted
-  location); registered location itself is attacker-controlled/compromised
-  (impersonation not blocked); environment mismatches the registered CID
-  (rejected). A plain mismatch is not the same case as a compromised
-  registration.
-- **T4** shows Normal Client B's own legitimate token exchange baseline, then
-  Malicious Client A's attempt. There is no redirect, so R5 does not apply.
-  R6 is a proposed Transfer and its exchange is illustrative: in the working
-  R6 branch Client A first obtains a proof of its own verified identity, then
-  presents that proof with its request claiming to be Client B; the AS checks
-  the proof with the User AS, the proof identifies Client A, and the claim to
-  Client B is rejected (green). The red token-for-Client-B outcome belongs
-  only to the R7 branch, where no client authentication mechanism binds the
-  request to Client A (amber open check then red harm). R6's format/messages
-  are not specified by the spec; residual transfer risk is in T4's text.
-- **T5** follows the post-#325 OAuth wording: audience is a **realm URI**;
-  discovery uses `WWW-Authenticate` `realm` / `resource_metadata` and the
-  Realm Binding checks. The normal client's token exchange happens first, the
-  AS returns the access token; only then do the attacker/token-holder obtain
-  and replay it. RS acceptance (red) and rejection (green, DPoP-bound or
-  expired token) are alternatives after the replay.
+- **T1** shows the whole actor chain (see "Who is who"): the neutral `legitimate-user` (the legitimate CID owner) is lured by `attacker` (Illegitimate User) into using the red `malicious-client` (the risky Malicious Client); that client, using the legitimate User's authorisation and CID write permission, writes the CID Document and injects `rogue-issuer` (Malicious Issuer). The attacker then uses its OWN red `attacker-client` to request a forged credential from the Malicious Issuer (F4), exchange it for a real access token at the AS (F8), and present that token to the RS (F14). Only as part of handling the attacker's F8 does the AS read the tampered CID Document (F5), fetch the Malicious Issuer's signing key (F6), validate, and issue a token for the legitimate User's subject. The RS validates with the AS `jwks_uri` keys and returns resources to the attacker as the User (harm). The RS does **not** read the CID Document. The ordinary `app-context.lws-client` (Normal Client, P3) stays in the view as the legitimate baseline (its F3 read shows the same tampered document is what any client would discover) but it is **not** the attacking client. R1/R2 are the alternative outcome of the risky client's write: the LWS write is blocked and the tampered path does not start.
+- **T2** keeps the threat text's "the LWS Client may impersonate the User" risk-client story: `legitimate-user` first uses the ordinary `app-context.lws-client` as a normal baseline, then is shown choosing the risky red `malicious-client` (the LWS Client that may be untrusted), which obtains and exchanges the User credential and then either respects R4 confinement or acts without consent. There is no separate Illegitimate User: the risk is the risky Client abusing the legitimate User's authority. R3/R4 are the two use branches.
+- **T3** shows the legitimate `client-b` (Normal Client (Client B)), the red `malicious-client` (Client A, the attacker's client) and the red `attacker` (Illegitimate User) driving Client A. R5 is triggered by Client A's request. Three alternatives: R5 holds (AS reads Client CID Document, compares, responds to Client B's registered trusted location); the registered location itself is attacker-controlled/compromised (attacker gains Client B authorisation); the environment mismatches the registered CID (Client A rejected). A plain mismatch is not the same case as a compromised registration.
+- **T4** shows Normal Client B's own legitimate token exchange baseline, then the attacker (`attacker`) driving its own red `malicious-client` (Client A) to impersonate Client B. There is no redirect, so R5 does not apply. R6 is a proposed Transfer and its exchange is illustrative: in the working R6 branch Client A first obtains a proof of its own verified identity, then presents that proof with its request claiming to be Client B; the AS checks the proof with the User AS, the proof identifies Client A, and the claim to Client B is rejected (green). The red token-for-Client-B outcome belongs only to the R7 branch, where no client authentication mechanism binds the request to Client A (amber open check then red harm). R6's format/messages are not specified by the spec; residual transfer risk is in T4's text.
+- **T5** follows the post-#325 OAuth wording: audience is a **realm URI**; discovery uses `WWW-Authenticate` `realm` / `resource_metadata` and the Realm Binding checks. `legitimate-user` asks its normal LWS Client for resources (F13); the client's token exchange happens, the AS returns the access token; only then does the red `attacker` (Illegitimate User) obtain the stolen bearer token from the legitimate client and the `token-holder` replays it. RS acceptance (red harm) and rejection (green check: DPoP-bound or expired token) are alternatives after the replay.
 - **T6** uses `abusive-subscriber` (red) for abuse; the neutral Subscriber is
   not in T6. The initial subscription attempt triggers alternative server
   behaviour: absent R10 mitigations it enters the abuse loop (repeat
@@ -117,7 +82,7 @@ earlier step order, the spec anchor, and what was changed or deliberately kept.
   are in force, rate limiting and endpoint verification are each drawn as
   an optional green step inside that branch because the spec only suggests
   them and they are independent (either, both, or neither may be present).
-- **T7** starts from one client PATCH. In the R11-followed branch the RS's
+- **T7** starts from `legitimate-user` asking its Normal LWS Client to move a resource (F13), then one client PATCH. There is no attacker identity here; the risk is the server's authorization evaluation (red edges mark harm/state). In the R11-followed branch the RS's
   delete-in-source check, the optional subtree-delete check (only when moving
   a container), the create-in-destination check, and then the 204 success all
   belong to the handling of that single PATCH. In the defective branch the
@@ -127,7 +92,7 @@ earlier step order, the spec anchor, and what was changed or deliberately kept.
   out of scope. The PATCH that moves the resource appears only inside the
   branches: in the surfaced branch the client first asks for destination
   policy (amber open), receives it, surfaces the difference to the agent
-  (green), the agent decides whether to proceed (green), and only if it
+  (green), the legitimate User (`legitimate-user`, E1 User/storage controller) decides whether to proceed (green), and only if it
   proceeds does the PATCH + 204 follow. In the not-surfaced branch the client
   moves the resource silently (one PATCH) and the RS returns 204 with the new
   policy now applying (red harm).
@@ -148,7 +113,7 @@ earlier step order, the spec anchor, and what was changed or deliberately kept.
   and no double read. The spec's hierarchy-derived example with
   `"preservesIdentifier": false` is the non-preserving case, not the harmful
   preserved-identifier branch; see the step notes.
-- **T11** shows the client's initial GET to `malicious-rs`, its 401 hostile
+- **T11** starts with `legitimate-user` asking its Normal LWS Client for a protected resource (F13), then the client's initial GET to `malicious-rs`, its 401 hostile
   challenge/metadata, and then alternative branches: R15 checks hold
   (pre-request metadata URL/resource validation, token exchange where the AS
   maps the requested resource URI to its realm URI and `aud`, post-response
@@ -173,6 +138,72 @@ earlier step order, the spec anchor, and what was changed or deliberately kept.
 - **T6** and **T12** treat notifications as a capability of the Resource Server
   / LWS Storage because the architecture model has no separate notification
   element yet; the views are marked with that modelling gap.
+
+### Who is who — legitimate / illegitimate people and risky clients
+
+The threat stories need **three layers** kept apart:
+
+1. **The legitimate User (neutral)** — the person whose identity, consent and
+   resources are at stake (typically the CID owner, E1 User in the core model).
+   In the analysis diagrams this person is the neutral actor `legitimate-user`
+   **Legitimate User** (used in T1, T2, T5, T7, T8, T11, and the actor behind
+   Client B in T3/T4 where its registered Client acts). A legitimate User can
+   be **tricked** into using a malicious/risky Client; that does not make the
+   User an attacker, and it does not turn the User's ordinary protocol actions
+   into `attack` arrows.
+2. **Clients (the software/process the User uses or the attacker uses)** —
+   `malicious-client` **Malicious Client** is red and covers both:
+   - the **risky client** a legitimate User may be induced to use (T1: the
+     Malicious Client that tampers with the User's CID Document; T2: the
+     untrusted LWS Client acting with the User credentials); and
+   - the attacker-controlled client used for impersonation (T3/T4: Client A
+     claiming Client B).
+   `attacker-client` **Attacker Client** (red) is the **illegal User's own
+   client**: T1 uses it against the Malicious Issuer (F4), then the AS (F8),
+   then the RS (F14). `client-b` is the legitimate **Normal Client (Client B)**.
+   `app-context.lws-client` is the ordinary compliant **LWS Client**; it
+   remains visible as the legitimate baseline even when the story is carried
+   by other clients.
+3. **The attacker as a person/principal (red)** — `attacker` is shown as
+   **Illegitimate User / Attacker**: an adversarial user/principal that is not
+   authorised to act for the legitimate User or the legitimate Client owner.
+   It is distinct from any client process. In T1 it lures the legitimate User
+   to the Malicious Client, controls the Malicious Issuer, and then drives its
+   own Attacker Client. In T3/T4 it is the illegal party behind Client A's
+   impersonation; in T5 it is the party that steals and replays a token.
+
+**T1 in one sentence:** the attacker (Illegitimate User) lures the legitimate
+User into using the Malicious Client → that risky client, with the User's
+authorisation and CID write permission, tampers with the User's CID Document
+and injects the attacker's Malicious Issuer → the attacker switches to its own
+Attacker Client → obtains a forged credential (F4) from the Malicious Issuer →
+exchanges it at the AS (F8), which validates by reading the tampered CID
+Document (F5) and the Malicious Issuer's key (F6) → the AS issues a real
+access token for the legitimate User → the Attacker Client presents it to the
+RS (F14), which accepts it with the AS keys → resources as the legitimate
+User (harm). The legitimate **Normal Client** (`app-context.lws-client`) is
+kept in T1 as the ordinary baseline; it is not the attacking client.
+
+**Per-threat placement of legitimate and illegitimate actors**
+
+| Threat | Legitimate User | Risky / attacker client | Illegitimate User / attacker | Notes |
+| --- | --- | --- | --- | --- |
+| T1 | `legitimate-user` (CID owner) | `malicious-client` (risky; tampers as the User's chosen client) + `attacker-client` (illegal user's own client) + `app-context.lws-client` baseline | `attacker` | Attacker also controls `rogue-issuer` Malicious Issuer |
+| T2 | `legitimate-user` | `malicious-client` (risky LWS Client) + `app-context.lws-client` normal baseline | — (the risk is the client acting beyond consent; no separate illegal user is needed) | The earlier T2 exception is preserved: the Client is potentially untrusted |
+| T3 | the legitimate Client B / its User (represented by neutral `client-b`; no separate User edge) | `malicious-client` (attacker's Client A) | `attacker` | `client-b` gets the R5-protected response; A gets rejected or attacker wins if the registered location is compromised |
+| T4 | the legitimate Normal Client B / its operator (represented by neutral `client-b`; no separate User edge) | `malicious-client` (attacker's Client A) | `attacker` | Client B's own exchange baseline is kept |
+| T5 | `legitimate-user` | `app-context.lws-client` (normal) | `attacker` + `token-holder` (stolen token in attacker hands) | The token is legitimate for the User; the holder is illegal |
+| T6 | legitimate subscriber is not the abuser (not drawn) | — | `abusive-subscriber` (red) stands for an abusing subscriber or attacker reaching the endpoint | Availability abuse, not user impersonation |
+| T7 | `legitimate-user` | `app-context.lws-client` (normal) | — | Defective server-side authorization on a legitimate move; red edges are the resulting harm/state |
+| T8 | `legitimate-user` (decider) | `app-context.lws-client` (normal) | — | Legitimate User's own move silently changes policy; red edge is exposure |
+| T9 | — (no legitimate-user edge; the reader is unauthorized) | — | `unauthorized-agent` (red) | The disclosure is to an unauthorized agent who is not entitled to the resource |
+| T10 | legitimate mover is the normal client; the reader can be anyone | `app-context.lws-client` (normal mover) | — (no attacker role; `observer` is neutral) | The concern is what an identifier encodes |
+| T11 | `legitimate-user` | `app-context.lws-client` (normal, victim) | attacker-controlled servers `malicious-rs`, `untrusted-as` | User/Client are misled by malicious servers, not an illicit client user |
+| T12 | legitimate authorised `subscriber` is the neutral party | — | — | Privacy harm (timing/actor) to an already-authorised subscriber; not impersonation |
+
+The threat files themselves (`../threats/t*.js`) are unchanged; this is a
+derived diagram role model. If the group adopts this actor split as part of
+the threat text, the story should be written back there first.
 
 ### Causality and branches
 
@@ -221,14 +252,19 @@ in the note.
 | red, dashed | `attack` | an attacker action or an assumed step |
 | amber, dashed | `open` | an open question / a mechanism the specification does not define |
 
-Participants that represent adversaries (`attacker`, `malicious-client`,
-`rogue-issuer` (its LikeC4 id; displayed as **Malicious Issuer**, following T1's
-"malicious *issuer*" wording), `token-holder`, `unauthorized-agent`, `untrusted-as`,
+Participants that represent adversaries or attacker-controlled resources
+(`attacker` **Illegitimate User / Attacker**, `attacker-client` **Attacker
+Client**, `malicious-client` **Malicious Client**, `rogue-issuer` — its LikeC4
+id; displayed as **Malicious Issuer**, following T1's "malicious *issuer*"
+wording — `token-holder`, `unauthorized-agent`, `untrusted-as`,
 `malicious-rs`, `abusive-subscriber` in `threat-actors.c4`) are drawn in red.
-Neutral analysis-only participants are `client-b` (legitimate Client B),
-`subscriber` (authorised subscriber in T12) and `observer` (an identifier
-reader in T10). Everything blue is therefore something the specification
-itself defines; red and amber are the discussion material.
+Neutral analysis-only participants are `legitimate-user` (**Legitimate User**),
+`client-b` (Normal Client (Client B)), `subscriber` (authorised subscriber in
+T12) and `observer` (an identifier reader in T10). Everything blue is therefore
+something the specification itself defines; red and amber are the discussion
+material. The red `malicious-client` also covers the risky client a legitimate
+User can be induced to use (T1/T2); see "Who is who" above for the three
+separate layers (legitimate User, Client software, Illegitimate User/attacker).
 
 **Keep the adversary separate from the ordinary architecture actor — and keep both.** A red `attack` arrow must originate from a red adversarial participant, not from an ordinary `app-context.lws-client` (P3), Resource Server (P4), Authorization Server (P5), IdP (P2), Controlled Identifier (P1) or Agent (E1). Do **not** solve this by replacing the ordinary actor with the malicious one and dropping the ordinary actor from the view: where a threat story involves both (T1, T3, T4) the normal client stays in the diagram and the malicious client is added alongside it. T1 shows the Normal Client (`app-context.lws-client`, P3) doing its ordinary F3 discovery while `malicious-client` does the writing/injection; T3/T4 show the legitimate `client-b` ("Normal Client (Client B)") alongside `malicious-client` (Client A). The one deliberate exception in which an ordinary actor is the offending party is T2, where the threat text itself names the LWS Client as the party acting without the User's consent (see the comment at the top of `tm-t2-impersonation-through-credentials.c4` and `sources/lws-tm-review-20261205/actor-conflation-audit.md`). If a new view needs an attacker, add an analysis-only `actor` here with `style { color red }`; if a normal actor also takes part, include it too.
 

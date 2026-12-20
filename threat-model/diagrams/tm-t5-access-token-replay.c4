@@ -6,15 +6,28 @@
 // green solid = check/mitigation (R#); red dashed = attacker action or
 // assumption; red solid = harmful outcome; amber dashed = open question.
 // Full legend in README.md.
+//
+// Role note (extended 2026-12-19): `legitimate-user` (E1 User, neutral) is the legitimate User
+// whose authorisation the access token carries; `app-context.lws-client` is
+// its Normal LWS Client replacing an ordinary token exchange. `attacker` (red)
+// is an Illegitimate User / Attacker, not the legitimate User; `token-holder`
+// (red) is the stolen bearer token in the attacker's hands. `attacker`
+// obtains the token from the Normal Client's session (assumption: exfiltration
+// or theft); the attacker holds the stolen value and replays it.
 views {
   dynamic view tm-t5-access-token-replay {
     title 'T5 — Access Token Replay Within the Token Audience'
-    description 'A bearer access token obtained by an attacker is presented to the resource server it was issued for. Its audience is a realm URI, so the stolen token works for every resource in that realm the agent is authorized to access.'
+    description 'The legitimate User (`legitimate-user`, E1) uses its Normal LWS Client to obtain an access token for its resources. An Illegitimate User / attacker obtains that bearer access token (assumed exfiltration or theft) and replays it to the Resource Server it was issued for. Its audience is a realm URI, so the stolen token works for every resource in that realm the legitimate agent is authorized to access. The token is valid for the User, but it is presented by the attacker without authority.'
     variant sequence
+    legitimate-user -[protocol]-> app-context.lws-client 'requests resources as User (F13)' {
+      notes '''
+        **[spec]** F13: the legitimate User (E1, the agent identified by its CID Document; represented here by the neutral `legitimate-user` actor) interacts with an LWS Client to access and manage Storage Resources. The Normal LWS Client below acts for this User, and the access token the attacker later steals carries the User's authorisation. This first user-to-client interaction is the legitimate origin of the flow; it is not an attacker action.
+      '''
+    }
     app-context.lws-client -[protocol]-> owner-context.lws-server.authorization-server 'token exchange' {
       technology 'HTTPS'
       notes '''
-        **[spec]** lws10-oauth §authorization-token-exchange-request: `resource` is REQUIRED and MUST be the requested URI that produced the 401 response; the server maps it to the realm URI (audience).
+        **[spec]** lws10-oauth §authorization-token-exchange-request: `resource` is REQUIRED and MUST be the requested URI that produced the 401 response; the server maps it to the realm URI (audience). This exchange is made by the Normal Client on behalf of the legitimate User (F13 above).
 
         ```http
         POST /token HTTP/1.1
@@ -57,16 +70,15 @@ views {
         `aud` is the realm URI in this example (`storage_1`); the resource `photos/img.jpg` is inside that realm.
       '''
     }
-    attacker -[attack]-> token-holder 'obtains bearer token' {
+    attacker -[attack]-> token-holder 'obtains stolen bearer token' {
       notes '''
-        **[assumption]** the token is exfiltrated from the client or otherwise stolen.
-        The Security Considerations say a stolen bearer token is usable by any party that obtains it.
+        **[assumption]** The token was returned to the legitimate Normal Client by the AS above. The attacker (an Illegitimate User / attacker, not the legitimate User) now exfiltrates it from the client or otherwise steals it. The Security Considerations say a stolen bearer token is usable by any party that obtains it. The legitimate User has not authorised this replay; the attacker holds the stolen bearer token (Token Holder) without the User's consent.
       '''
     }
     token-holder -[attack]-> owner-context.lws-server.resource-server 'replays stolen token' {
       technology 'HTTPS'
       notes '''
-        **[assumption]** the attacker presents the token before it expires; no sender constraint binds it to the client. Example request:
+        **[assumption]** The attacker (the illegitimate party holding the stolen token) presents it before it expires; no sender constraint binds it to the client. Example request:
         ```http
         GET /storage_1/other-resource HTTP/1.1
         Authorization: Bearer eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...DeWt4QuZXso

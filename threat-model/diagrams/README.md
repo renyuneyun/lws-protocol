@@ -214,6 +214,26 @@ The threat files (`../threats/t*.js`) are unchanged; this is a derived diagram
 role model. If the group adopts this actor split as part of the threat text,
 the story should be written back there first.
 
+### Names: threat text, labels and participant titles
+
+The threat text and the shared architecture model do not always use the same
+word for the same participant. The views keep the threat-text wording in the
+step labels and notes and the core-model title in the participant box; read
+them as:
+
+| Threat text / step notes | Participant title |
+| --- | --- |
+| User (E1), agent, the legitimate User | Legitimate User (`legitimate-user`) |
+| Client A | Attacker Client (Client A) |
+| Client B | Normal Client (Client B) |
+| User Authorization Server (P2), User AS | Identity Provider |
+| Resource Authorization Server (P5), Resource AS | Authorization Server |
+| CID Document, User CID Document, Client CID Document | Controlled Identifier |
+
+`AS` = Authorization Server, `RS` = Resource Server, `IdP` = Identity
+Provider — these abbreviations are also used inside the step notes. `P1`–`P5`
+are the threat-model dictionary ids (see `../index.html`).
+
 ### Causality and branches
 
 Time flows top to bottom within a branch. A response happens because of the

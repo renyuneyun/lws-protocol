@@ -69,7 +69,7 @@ views {
         idp-context.identity-provider -[protocol]-> attacker-client 'issues proof of client identity' {
           notes '**[check] R6:** This is the proposed Transfer response. The User Authorization Server issues a proof of the verified client identity. No payload or signature format is specified. In this branch the proof is about the actual verified client, Client A, and is issued so that it can accompany Client A\'s request to the Resource Authorization Server.'
         }
-        attacker-client -[attack]-> owner-context.lws-server.authorization-server 'token exchange as B with proof' {
+        attacker-client -[attack]-> owner-context.lws-server.authorization-server 'token exchange: Client B + proof' {
           technology 'HTTPS'
           notes '''
             **[spec]** lws10-oauth §authorization-token-exchange-request: the client presents a subject token and the resource URI that produced the 401. Example request shape from the specification. The example does not show a client_id parameter; client authentication is the missing mechanism (R7). The accompanying proof is the proposed R6 element and is illustrative.

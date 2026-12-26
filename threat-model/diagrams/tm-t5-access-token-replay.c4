@@ -17,7 +17,7 @@
 //     `attacker -> attacker-client`: it uses its own client. It does not
 //     directly touch the AS, the RS, the legitimate User or the legitimate
 //     User's Normal LWS Client in this diagram.
-//   * `attacker-client` (indigo-toned analysis actor) is the Attacker Client, the illegal User's own
+//   * `attacker-client` (amber-toned analysis actor) is the Attacker Client (Client A), the illegal User's own
 //     client. It is the client that holds the stolen bearer token (theft /
 //     exfiltration of the token from the legitimate client is an assumption)
 //     and replays it to the RS. The RS's 200 (harm) and 401 (check) responses

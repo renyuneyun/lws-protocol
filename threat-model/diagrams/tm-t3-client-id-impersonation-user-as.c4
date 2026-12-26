@@ -12,7 +12,7 @@
 //   * `attacker` (red human actor) is the Illegitimate User / Attacker behind the
 //     impersonation attempt: not authorised to act as Client B. Its only edge
 //     is to its own client, `attacker-client`.
-//   * `attacker-client` (indigo-toned analysis actor) is Client A, the illegal User's own client. It
+//   * `attacker-client` (amber-toned analysis actor) is the Attacker Client (Client A), the illegal User's own client. It
 //     sends the authentication request claiming to be Client B. It is distinct
 //     from the legitimate `client-b`.
 //   * `client-b` (neutral) is the legitimate Normal Client (Client B), whose

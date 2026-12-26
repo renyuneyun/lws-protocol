@@ -21,7 +21,7 @@
 //     principal. Its ONLY edge in this view is `attacker -> attacker-client`.
 //     It does not talk to the legitimate User, the CID Document, the AS, the
 //     RS or the Malicious Issuer directly.
-//   * `attacker-client` (indigo-toned analysis actor) is the Attacker Client: the illegal User's own
+//   * `attacker-client` (amber-toned analysis actor) is the Attacker Client (Client A): the illegal User's own
 //     client process. It makes the actual protocol exchanges: requests the
 //     forged credential from the Malicious Issuer (F4), exchanges it at the AS
 //     (F8), and presents the resulting access token to the RS (F14). This is

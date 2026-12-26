@@ -15,7 +15,7 @@
 //   * `attacker` (red human actor) is the Illegitimate User / Attacker behind the
 //     impersonation attempt: not authorised to act as or represent Client B.
 //     Its only edge is to its own client, `attacker-client`.
-//   * `attacker-client` (analysis-only, indigo-toned) is the Attacker Client — Client A,
+//   * `attacker-client` (analysis-only, amber-toned) is the Attacker Client (Client A),
 //     the illegal User's own client process. It claims Client B's client_id at
 //     the token endpoint. In the R6 branch it first obtains a proof of its own
 //     verified client identity, then presents that proof with its request

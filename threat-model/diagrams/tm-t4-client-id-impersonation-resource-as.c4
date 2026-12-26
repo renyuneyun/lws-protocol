@@ -30,10 +30,17 @@
 // the R7 branch where no verification mechanism binds the request to Client A.
 // The R6 proof exchange is proposed/illustrative: the specification defines
 // neither its format nor these messages.
+//
+// Mechanism note (2026-12-26): "Client A pretends to be Client B" is the
+// client_id assertion in the token request (step "claims Client B's client_id").
+// A client identifier is public, not a credential (RFC 6749 §2.2), and the LWS
+// OAuth profile defines no client authentication at the token endpoint (R7),
+// so the claim is unverified. The attacker needs a valid subject_token and
+// Client B's client_id; it needs no secret, key or redirect location of Client B.
 views {
   dynamic view tm-t4-client-id-impersonation-resource-as {
     title 'T4 — Client ID Impersonation at the Resource Authorization Server'
-    description 'The legitimate Normal Client (Client B) performs its own token exchange and receives its own access token. An Illegitimate User / attacker, using its own Attacker Client (Client A), attempts to impersonate Client B at the token endpoint; there is no redirect, so the R5 redirect check does not apply. R6 (proposed Transfer) would have the User Authorization Server verify the client and issue a proof accompanying its request: in this illustrative working-R6 branch that proof identifies Client A, so the Resource AS rejects the Client B claim. R7 records that no verification mechanism is specified: in that branch the unverified request is not bound to Client A, and the Resource AS issues a token carrying Client B identity to the attacker (harmful outcome).'
+    description 'The legitimate Normal Client (Client B) performs its own token exchange and receives its own access token. An Illegitimate User / attacker, using its own Attacker Client (Client A), attempts to impersonate Client B at the token endpoint. The claim is the `client_id` in the token request: a client identifier is a public value, not a secret, so Client A can simply name Client B (it still needs a valid `subject_token`); there is no redirect, so the R5 redirect check does not apply, and the LWS OAuth profile defines no client authentication at the token endpoint. R6 (proposed Transfer) would have the User Authorization Server verify the client and issue a proof accompanying its request: in this illustrative working-R6 branch that proof identifies Client A, so the Resource AS rejects the Client B claim. R7 records that no verification mechanism is specified: in that branch the unverified claim is accepted, and the Resource AS issues a token whose client_id claim is Client B to the attacker (harmful outcome).'
     variant sequence
     client-b -[protocol]-> owner-context.lws-server.authorization-server 'token exchange as itself' {
       technology 'HTTPS'
@@ -57,6 +64,13 @@ views {
     attacker -[attack]-> attacker-client 'drives impersonation as Client A' {
       notes '**[assumption]** The attacker is an Illegitimate User / adversarial principal that is not authorised to act as or represent Client B. It uses its own client, `attacker-client` (the Attacker Client, acting as Client A), to attempt the client-ID impersonation at the Resource Authorization Server. The attacker is distinct from the legitimate Client B and its operator; Client B\'s own baseline exchange above is unaffected. The attacker nevertheless poses as Client B and has no delegated authority from the legitimate Client B.'
     }
+    attacker-client -[attack]-> attacker-client 'claims Client B\'s client_id' {
+      notes '''
+        **[spec]** The client identifier is not a secret: RFC 6749 §2.2 says "The client identifier is not a secret; it is exposed to the resource owner and MUST NOT be used alone for client authentication". RFC 6749 §3.2.1: "A client MAY use the `client_id` request parameter to identify itself when sending requests to the token endpoint". RFC 8693 §2.1: client authentication to the authorization server is done using the normal OAuth 2.0 mechanisms, and whether to allow unauthenticated or unidentified clients is a deployment decision. The LWS OAuth profile adds no client authentication requirement to the token exchange request (lws10-oauth §authorization-token-exchange-request).
+
+        **[assumption]** This is what "Client A pretends to be Client B" means: Client A puts Client B's public client identifier (illustratively `https://client-b.example/id`) in the `client_id` field of its token request instead of its own. It also needs a valid `subject_token` (an authentication credential for a user, obtained in the normal F4 flow); it needs no secret, key or redirect location of Client B. Because no client authentication is defined for this endpoint (R7), the Resource AS has no verified client identity to compare the claimed identifier against.
+      '''
+    }
     alt 'client authentication at the token endpoint (R6 / R7)' {
       when 'R6 — proof from User AS (proposed Transfer; exchange illustrative)' {
         attacker-client -[attack]-> idp-context.identity-provider 'requests client identity proof' {
@@ -72,7 +86,7 @@ views {
         attacker-client -[attack]-> owner-context.lws-server.authorization-server 'token exchange: Client B + proof' {
           technology 'HTTPS'
           notes '''
-            **[spec]** lws10-oauth §authorization-token-exchange-request: the client presents a subject token and the resource URI that produced the 401. Example request shape from the specification. The example does not show a client_id parameter; client authentication is the missing mechanism (R7). The accompanying proof is the proposed R6 element and is illustrative.
+            **[spec]** lws10-oauth §authorization-token-exchange-request: the client presents a subject token and the resource URI that produced the 401. Example request shape from the specification. The example does not show a client_id parameter; no client authentication mechanism is defined (R7). The accompanying proof is the proposed R6 element and is illustrative.
             ```http
             POST /token HTTP/1.1
             Host: authorization.example
@@ -80,11 +94,12 @@ views {
 
             grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
             resource=https%3A%2F%2Fstorage.example%2Fstorage_1%2Fphotos%2Fimg.jpg
+            client_id=https%3A%2F%2Fclient-b.example%2Fid
             subject_token=eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...fiK51VwhsxJ-MR-YFiA
             subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid_token
             &client_proof=…  # illustrative placeholder, format unspecified (R6)
             ```
-            **[assumption]** The Attacker Client (acting as Client A), driven by the attacker, presents the proof together with a request claiming Client B's identity. This is an attacker action: the claim is false. The request itself is the event that triggers the AS to check the proof.
+            **[assumption]** The Attacker Client (acting as Client A), driven by the attacker, presents the proof together with a request claiming Client B's identity through the `client_id` line above (illustrative; the specification example has no client_id parameter). This is an attacker action: the claim is false. The request itself is the event that triggers the AS to check the proof.
           '''
         }
         owner-context.lws-server.authorization-server -[protocol]-> idp-context.identity-provider 'verifies proof authenticity' {
@@ -118,16 +133,18 @@ views {
 
             grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
             resource=https%3A%2F%2Fstorage.example%2Fstorage_1%2Fphotos%2Fimg.jpg
+            client_id=https%3A%2F%2Fclient-b.example%2Fid
             subject_token=eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...fiK51VwhsxJ-MR-YFiA
             subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid_token
             ```
-            **[assumption]** The Attacker Client (acting as Client A), driven by the attacker, asserts Client B's client_id to the token endpoint. The example request above is from the specification; it does not show a client_id parameter (client authentication is the missing mechanism, R7). This attacker request is the event that triggers the AS's handling below.
+            **[assumption]** The Attacker Client (acting as Client A), driven by the attacker, asserts Client B's client_id to the token endpoint (the illustrative `client_id` line above; the specification example has no client_id parameter). This attacker request is the event that triggers the AS's handling below.
           '''
         }
-        owner-context.lws-server.authorization-server -[open]-> owner-context.lws-server.authorization-server 'must verify client, no redirect' {
+        owner-context.lws-server.authorization-server -[open]-> owner-context.lws-server.authorization-server 'no client authentication defined' {
           notes '''
             **[open] R7:** "An appropriate different mechanism is therefore needed."
             Because the token endpoint interaction is not a redirect flow, the redirect-based check of T3/R5 does not apply, and the Resource AS has to verify the client identity itself. No mechanism is specified yet; until one is, the server has no defined check for the claimed client_id in this branch.
+            lws10-oauth §authorization-token-exchange-request does not define client authentication (or a client_id parameter) for the token endpoint.
             R6 is a proposed Transfer of verification to the User Authorization Server; R7 keeps it at the Resource Authorization Server but names the need only.
           '''
         }
@@ -140,6 +157,15 @@ views {
               "access_token": "eyJ0eXAiOiJhcytqd3QiLCJhbGciOiJFUzI1NiIs...DeWt4QuZXso",
               "token_type": "Bearer",
               "expires_in": 300
+            }
+            ```
+            The access token must include a `client_id` claim that is a URI identifying the client (lws10-oauth §authorization-token-exchange-response). The claim is the unverified value Client A asserted (illustrative, claims abbreviated):
+            ```json
+            {
+              "sub": "https://id.example/end-user",
+              "iss": "https://authorization.example",
+              "client_id": "https://client-b.example/id",
+              "aud": "https://storage.example/storage_1"
             }
             ```
             The token then carries the identity of Client B, giving the attacker (through Client A) authorization it should not have. This red solid edge is the headline harmful outcome of the R7 branch — an access token carrying Client B identity issued to Client A — not an additional request. The legitimate Client B is not the recipient of this token.

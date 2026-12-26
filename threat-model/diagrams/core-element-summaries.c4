@@ -1,0 +1,21 @@
+// Short diagram labels (summary) for shared architecture elements that take
+// part in the threat views. The elements, ids, relationships and descriptions
+// stay in lws10-core/diagrams/lws10-core.c4; this file only adds a `summary`
+// for the diagram participant box (LikeC4: summary on the diagram, description
+// in the "Open details" panel). It is part of the threat-model/diagrams
+// LikeC4 project; lws10-core.c4 is not modified.
+//
+// Only the elements whose description is more than one short line in a
+// 320 px sequence participant box have a summary here. The other core
+// descriptions (Resource Server, LWS Client) are already one-liners.
+model {
+  extend cid-context.controlled-identifier {
+    summary 'An identifier controlled by an agent and used to identify it to LWS'
+  }
+  extend idp-context.identity-provider {
+    summary 'Confirms user identity and issues signed credentials'
+  }
+  extend owner-context.lws-server.authorization-server {
+    summary 'An OAuth 2.0 authorization server that issues access tokens'
+  }
+}

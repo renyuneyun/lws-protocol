@@ -37,12 +37,15 @@ live preview.
 | --- | --- |
 | `likec4.config.json` | Defines the `lws-threat-model` project and pulls in the shared architecture model from `../../lws10-core/diagrams` via `include.paths`. |
 | `threat-actors.c4` | Analysis-only participants: **Legitimate User** (neutral), **Illegitimate User / Attacker** (red), **Malicious Client (risk client)** / **Attacker Client** / Malicious Issuer / untrusted services (toned non-red actor colours), **Normal Client (Client B)**, Unauthorized Agent, Subscriber, Abusive Subscriber, Identifier Reader, Untrusted Authorization Server, Malicious Resource Server. They are not part of the LWS architecture and appear only in these views. |
+| `core-element-summaries.c4` | Short diagram labels (`summary`) for the three shared architecture elements whose description is longer than a one-line participant label. Uses `extend … { summary … }` only; the elements and their descriptions stay in `lws10-core/diagrams/lws10-core.c4`. |
 | `tm-t<n>-*.c4` | One dynamic view per threat, named `tm-t<n>-…`, so it can be referenced from the threat entry or a review comment. |
 
 The core model (`lws10-core/diagrams/lws10-core.c4`) is unchanged and remains
 the single source for architecture elements. Because the views are in a
 different LikeC4 project, references to core elements use their full FQN, e.g.
 `app-context.lws-client` or `owner-context.lws-server.authorization-server`.
+Only the diagram label of three core elements is overridden with a short
+`summary` (see `core-element-summaries.c4`); their descriptions are untouched.
 
 ## Threat ↔ view matrix
 
@@ -248,6 +251,21 @@ The source `.c4` files are written the same way: `'short action' { notes '''
 the arrow would be truncated; the arrow stays scannable and the payload lives
 in the note.
 
+### 参与者节点：短 summary + 详情里的长 description
+
+每个参与者节点的标题下只显示一行简短的 `summary`（例如
+`The risky LWS Client the legitimate User uses`）；完整的介绍留在展开的
+**Open details** 面板里（节点右上角的图标 → **Properties** 标签）：那里有
+可展开的 **Summary** 折叠项和完整 `description`（含各威胁中的角色、限定条件
+和 caveat）。主图不用重述这些细节，扫一眼就能看完。
+
+- 分析专用参与者的 `summary` 和 `description` 都在 `threat-actors.c4` 中：
+  `summary` 只用于图上的节点标签，`description` 保持原样、用来在详情面板中读。
+- 共享架构元素的 `summary` 写在 `core-element-summaries.c4` 的 `extend` 块里
+  （只加 `summary`，不改元素和描述），因此 `lws10-core.c4` 没有改动。
+- 已经是一句话的节点（如 Resource Server、LWS Client）没有另外加 `summary`；
+  LikeC4 在没有 `summary` 时回退显示 `description`。
+
 ### 配色与风险层级 (Arrow colours — risk level, not actor colour)
 
 **颜色表示这一条箭头所承载的风险层级，不是给攻击者或所有异常步骤统一涂色。**
@@ -339,5 +357,14 @@ put the payload and its sourcing in that step's `notes`. To verify:
 has a one-line `label` within 32 characters, that its `notes` (md or txt)
 carries the payload, and that each view has only the intended red `critical`
 edge(s).
+
+Participant labels follow the same two-layer rule: put a one-line `summary` on
+an analysis actor (keep the full introduction in its `description`, which is
+what the **Open details** panel shows). A sequence node's diagram text is its
+`summary`; in the export that text is `node.description` and
+`node.labelBBox.height` shows whether it fits in two lines. Do not repeat the
+description in the summary. For a shared core element, add the short label with
+`extend … { summary … }` in `core-element-summaries.c4` rather than editing
+`lws10-core.c4`.
 
 The sequencing/causality audit is a second manual check alongside the label/kinds checks. For every changed view confirm that messages follow a request that could cause them, that alternative branches do not leak unconditional outcomes, and that role colours still satisfy the actor rule above. The ground truth remains the threat text: where a view illustrates an assumption (for example T1's generic "issuer" using the OpenID Connect CID Document shape, or T4's unspecified R6 proof exchange), the step notes carry the provenance labels described above and the audit record explains it. When editing notes, keep the label vocabulary to the table above, put each label at the start of the statement it marks, and do not introduce new bracket tags.
